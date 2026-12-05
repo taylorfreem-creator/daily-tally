@@ -23,6 +23,8 @@
   .iconbtn { background: var(--card2); color: var(--text); border: 0; border-radius: 10px; min-width: 36px; height: 36px; font-size: 16px; cursor: pointer; padding: 0 10px; }
   .iconbtn:disabled { opacity: .3; }
 
+  .installbar { background: var(--pro); color: #06121c; border: 0; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .installbar[hidden] { display: none; }
   .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .total { background: var(--card); border-radius: 14px; padding: 12px; }
   .total .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
@@ -100,6 +102,8 @@
       <button class="iconbtn" id="menuBtn" aria-label="Settings">⚙</button>
     </div>
   </header>
+
+  <button class="installbar" id="installBtn" hidden>⬇ Install Daily Tally as an app</button>
 
   <div class="totals">
     <div class="total cal">
@@ -473,6 +477,17 @@
     const k = map[e.key] ?? (/^[0-9.+-]$/.test(e.key) ? e.key : null);
     if (k) document.querySelector(`.k[data-k="${k}"]`)?.click();
   });
+
+  // One-tap install: Chrome fires this when the app can be installed.
+  let installEvt;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+  $('installBtn').onclick = async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice;
+    installEvt = null; $('installBtn').hidden = true;
+  };
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Installed! Find Tally on your home screen'); });
 
   render(); renderCalc();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
