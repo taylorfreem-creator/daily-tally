@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#121417">
+<title>Daily Tally</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #121417; --card: #1c1f24; --card2: #252930; --text: #eef0f3; --muted: #8b929c;
+    --cal: #ff8a3d; --pro: #4fb3ff; --ok: #4cd07d; --danger: #ff5c5c; --key: #2a2e35; --keyop: #353a43;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .app { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .datenav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+  .iconbtn { background: var(--card2); color: var(--text); border: 0; border-radius: 10px; min-width: 36px; height: 36px; font-size: 16px; cursor: pointer; padding: 0 10px; }
+  .iconbtn:disabled { opacity: .3; }
+
+  .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .total { background: var(--card); border-radius: 14px; padding: 12px; }
+  .total .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .total .num { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .total .num small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .total .left { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .bar { height: 6px; background: var(--card2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; border-radius: 3px; transition: width .25s; }
+  .cal .num { color: var(--cal); } .cal .bar > div { background: var(--cal); }
+  .pro .num { color: var(--pro); } .pro .bar > div { background: var(--pro); }
+
+  .section-title { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin: 2px 2px -4px; }
+  .linkbtn { background: none; border: 0; color: var(--pro); font-size: 13px; cursor: pointer; padding: 4px; }
+
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+  .preset { background: var(--card); border: 1px solid transparent; border-radius: 12px; padding: 10px; text-align: left; color: var(--text); cursor: pointer; }
+  .preset:active { background: var(--card2); }
+  .preset .pn { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset .pv { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .preset .pv b { font-weight: 600; }
+  .editing .preset { border-color: var(--muted); border-style: dashed; }
+
+  .calc { background: var(--card); border-radius: 14px; padding: 10px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field { background: var(--card2); border-radius: 10px; padding: 8px 10px; border: 2px solid transparent; cursor: pointer; min-height: 62px; }
+  .field.active.cal { border-color: var(--cal); } .field.active.pro { border-color: var(--pro); }
+  .field .fl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .field .expr { font-size: 16px; font-variant-numeric: tabular-nums; word-break: break-all; min-height: 20px; }
+  .field .res { font-size: 12px; color: var(--muted); min-height: 15px; }
+  .namefield { width: 100%; margin-top: 8px; background: var(--card2); border: 0; border-radius: 10px; padding: 10px; color: var(--text); font-size: 14px; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .k { background: var(--key); color: var(--text); border: 0; border-radius: 10px; height: 50px; font-size: 20px; cursor: pointer; user-select: none; }
+  .k:active { filter: brightness(1.3); }
+  .k.op { background: var(--keyop); }
+  .k.add { background: var(--ok); color: #0b1a10; font-weight: 700; font-size: 17px; }
+
+  .log { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .entry { display: flex; align-items: center; padding: 10px 12px; border-top: 1px solid var(--card2); gap: 10px; }
+  .entry:first-child { border-top: 0; }
+  .entry .en { flex: 1; font-size: 14px; min-width: 0; }
+  .entry .en .t { font-size: 11px; color: var(--muted); }
+  .entry .ev { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .entry .ev .c { color: var(--cal); } .entry .ev .p { color: var(--pro); }
+  .del { background: none; border: 0; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px 6px; }
+  .empty { padding: 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--card); width: 100%; max-width: 480px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; max-height: 85vh; overflow-y: auto; }
+  .modal h2 { margin: 0 0 4px; font-size: 17px; }
+  .modal label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .modal input { width: 100%; background: var(--card2); border: 0; border-radius: 10px; padding: 11px; color: var(--text); font-size: 16px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btnrow { display: flex; gap: 8px; margin-top: 6px; }
+  .btn { flex: 1; border: 0; border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--card2); color: var(--text); }
+  .btn.primary { background: var(--ok); color: #0b1a10; }
+  .btn.danger { background: transparent; color: var(--danger); flex: 0 0 auto; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .hist { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--card2); font-size: 14px; cursor: pointer; }
+  .hist span:last-child { font-variant-numeric: tabular-nums; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px); background: #33383f; color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 14px; display: flex; gap: 14px; align-items: center; transition: transform .2s; z-index: 20; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast button { background: none; border: 0; color: var(--pro); font-weight: 700; font-size: 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Daily Tally</h1>
+    <div class="datenav">
+      <button class="iconbtn" id="prevDay" aria-label="Previous day">‹</button>
+      <span id="dateLabel">Today</span>
+      <button class="iconbtn" id="nextDay" aria-label="Next day">›</button>
+      <button class="iconbtn" id="menuBtn" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <div class="totals">
+    <div class="total cal">
+      <div class="lbl">Calories</div>
+      <div class="num"><span id="calTotal">0</span> <small>/ <span id="calGoal">0</span></small></div>
+      <div class="left" id="calLeft"></div>
+      <div class="bar"><div id="calBar"></div></div>
+    </div>
+    <div class="total pro">
+      <div class="lbl">Protein</div>
+      <div class="num"><span id="proTotal">0</span><small>g / <span id="proGoal">0</span>g</small></div>
+      <div class="left" id="proLeft"></div>
+      <div class="bar"><div id="proBar"></div></div>
+    </div>
+  </div>
+
+  <div class="section-title"><span>Quick add</span><button class="linkbtn" id="editPresets">Edit</button></div>
+  <div class="presets" id="presets"></div>
+
+  <div class="calc">
+    <div class="fields">
+      <div class="field cal active" data-f="cal">
+        <div class="fl">Calories</div>
+        <div class="expr" id="calExpr"></div>
+        <div class="res" id="calRes"></div>
+      </div>
+      <div class="field pro" data-f="pro">
+        <div class="fl">Protein (g)</div>
+        <div class="expr" id="proExpr"></div>
+        <div class="res" id="proRes"></div>
+      </div>
+    </div>
+    <input class="namefield" id="nameInput" placeholder="Label (optional) — e.g. protein shake" maxlength="40">
+    <div class="keys">
+      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k op" data-k="back">⌫</button>
+      <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k op" data-k="+">+</button>
+      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k op" data-k="-">−</button>
+      <button class="k op" data-k="clear">C</button><button class="k" data-k="0">0</button><button class="k" data-k=".">.</button><button class="k add" data-k="add">Add</button>
+    </div>
+  </div>
+
+  <div class="section-title"><span id="logTitle">Today's log</span><span id="logCount"></span></div>
+  <div class="log" id="log"></div>
+</div>
+
+<!-- Preset editor -->
+<div class="modal-bg" id="presetModal">
+  <div class="modal">
+    <h2 id="presetModalTitle">Edit preset</h2>
+    <div><label>Name</label><input id="pName" maxlength="24"></div>
+    <div class="row2">
+      <div><label>Calories</label><input id="pCal" inputmode="decimal"></div>
+      <div><label>Protein (g)</label><input id="pPro" inputmode="decimal"></div>
+    </div>
+    <div class="hint">You can type sums here too, e.g. 350+120+90.</div>
+    <div class="btnrow">
+      <button class="btn danger" id="pDelete">Delete</button>
+      <button class="btn" id="pCancel">Cancel</button>
+      <button class="btn primary" id="pSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <h2>Daily goals</h2>
+    <div class="row2">
+      <div><label>Calorie goal</label><input id="gCal" inputmode="numeric"></div>
+      <div><label>Protein goal (g)</label><input id="gPro" inputmode="numeric"></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="sCancel">Close</button>
+      <button class="btn primary" id="sSave">Save goals</button>
+    </div>
+    <h2 style="margin-top:10px">History</h2>
+    <div id="historyList"></div>
+    <div class="btnrow">
+      <button class="btn" id="exportBtn">Export backup</button>
+      <button class="btn" id="importBtn">Import backup</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">UNDO</button></div>
+
+<script>
+(() => {
+  const KEY = 'dailyTally.v1';
+  const $ = id => document.getElementById(id);
+
+  const defaults = {
+    goals: { cal: 2200, pro: 150 },
+    presets: [
+      { id: 'b', name: 'Breakfast', cal: 450, pro: 30 },
+      { id: 'l', name: 'Lunch', cal: 650, pro: 40 },
+      { id: 'd', name: 'Dinner', cal: 750, pro: 50 },
+      { id: 's', name: 'Snack', cal: 200, pro: 20 },
+    ],
+    days: {} // 'YYYY-MM-DD' -> [{id, name, cal, pro, t}]
+  };
+
+  let state;
+  try { state = JSON.parse(localStorage.getItem(KEY)) || structuredClone(defaults); }
+  catch { state = structuredClone(defaults); }
+  state.goals ||= defaults.goals; state.presets ||= []; state.days ||= {};
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  // ---------- dates ----------
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const todayKey = () => ymd(new Date());
+  let viewDay = todayKey();
+  const shiftDay = (key, n) => { const [y,m,d] = key.split('-').map(Number); return ymd(new Date(y, m-1, d+n)); };
+  const prettyDay = key => {
+    if (key === todayKey()) return 'Today';
+    if (key === shiftDay(todayKey(), -1)) return 'Yesterday';
+    const [y,m,d] = key.split('-').map(Number);
+    return new Date(y, m-1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  };
+
+  // ---------- math ----------
+  // Evaluates simple sums like "300+450-20+12.5" without eval().
+  function evalExpr(s) {
+    s = (s || '').replace(/\s/g, '').replace(/[−–]/g, '-').replace(/[x×*]\d*/gi, '');
+    if (!s) return null;
+    const parts = s.match(/[+-]?[^+-]+/g);
+    if (!parts) return null;
+    let sum = 0;
+    for (const p of parts) { const n = parseFloat(p); if (isNaN(n)) return null; sum += n; }
+    return Math.round(sum * 10) / 10;
+  }
+  const fmt = n => (Math.round(n * 10) / 10).toLocaleString();
+
+  // ---------- calculator ----------
+  const expr = { cal: '', pro: '' };
+  let active = 'cal';
+  function renderCalc() {
+    for (const f of ['cal', 'pro']) {
+      $(f + 'Expr').textContent = expr[f].replace(/-/g, '−').replace(/\+/g, ' + ').replace(/−/g, ' − ') || '';
+      const v = evalExpr(expr[f]);
+      $(f + 'Res').textContent = /[+-]./.test(expr[f]) && v !== null ? '= ' + fmt(v) : '';
+    }
+    document.querySelectorAll('.field').forEach(el => el.classList.toggle('active', el.dataset.f === active));
+  }
+  document.querySelectorAll('.field').forEach(el => el.addEventListener('click', () => { active = el.dataset.f; renderCalc(); }));
+  document.querySelectorAll('.k').forEach(btn => btn.addEventListener('click', () => {
+    const k = btn.dataset.k;
+    let e = expr[active];
+    if (k === 'back') e = e.slice(0, -1);
+    else if (k === 'clear') { if (!e) { expr.cal = expr.pro = ''; $('nameInput').value = ''; } e = ''; }
+    else if (k === 'add') return addFromCalc();
+    else if (k === '+' || k === '-') { if (!e) { if (k === '+') return; } else if (/[+-]$/.test(e)) e = e.slice(0, -1); e += k; }
+    else if (k === '.') { const last = e.split(/[+-]/).pop(); if (!last.includes('.')) e += (last === '' ? '0.' : '.'); }
+    else e += k;
+    expr[active] = e;
+    renderCalc();
+  }));
+
+  function addFromCalc() {
+    const cal = evalExpr(expr.cal) || 0, pro = evalExpr(expr.pro) || 0;
+    if (!cal && !pro) { toast('Enter calories or protein first'); return; }
+    addEntry($('nameInput').value.trim() || 'Quick add', cal, pro);
+    expr.cal = expr.pro = ''; $('nameInput').value = ''; active = 'cal';
+    renderCalc();
+  }
+
+  // ---------- entries ----------
+  function addEntry(name, cal, pro) {
+    const list = state.days[viewDay] ||= [];
+    const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cal, pro, t: Date.now() };
+    list.push(entry);
+    save(); render();
+    toast(`Added ${name}`, () => removeEntry(entry.id, true));
+  }
+  function removeEntry(id, silent) {
+    const list = state.days[viewDay] || [];
+    const i = list.findIndex(e => e.id === id);
+    if (i < 0) return;
+    const [removed] = list.splice(i, 1);
+    if (!list.length) delete state.days[viewDay];
+    save(); render();
+    if (!silent) toast(`Removed ${removed.name}`, () => {
+      (state.days[viewDay] ||= []).splice(i, 0, removed); save(); render();
+    });
+  }
+
+  // ---------- presets ----------
+  let editMode = false, editingId = null;
+  function renderPresets() {
+    const wrap = $('presets');
+    wrap.classList.toggle('editing', editMode);
+    wrap.innerHTML = '';
+    for (const p of state.presets) {
+      const b = document.createElement('button');
+      b.className = 'preset';
+      b.innerHTML = `<div class="pn"></div><div class="pv"><b style="color:var(--cal)">${fmt(p.cal)}</b> cal · <b style="color:var(--pro)">${fmt(p.pro)}</b>g</div>`;
+      b.querySelector('.pn').textContent = (editMode ? '✎ ' : '+ ') + p.name;
+      b.onclick = () => editMode ? openPreset(p.id) : addEntry(p.name, p.cal, p.pro);
+      wrap.appendChild(b);
+    }
+    if (editMode) {
+      const b = document.createElement('button');
+      b.className = 'preset';
+      b.innerHTML = '<div class="pn">＋ New preset</div><div class="pv">tap to create</div>';
+      b.onclick = () => openPreset(null);
+      wrap.appendChild(b);
+    }
+    $('editPresets').textContent = editMode ? 'Done' : 'Edit';
+  }
+  $('editPresets').onclick = () => { editMode = !editMode; renderPresets(); };
+
+  function openPreset(id) {
+    editingId = id;
+    const p = state.presets.find(x => x.id === id) || { name: '', cal: '', pro: '' };
+    $('presetModalTitle').textContent = id ? 'Edit preset' : 'New preset';
+    $('pName').value = p.name; $('pCal').value = p.cal; $('pPro').value = p.pro;
+    $('pDelete').style.display = id ? '' : 'none';
+    $('presetModal').classList.add('show');
+    if (!id) setTimeout(() => $('pName').focus(), 50);
+  }
+  const closeModals = () => document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('show'));
+  $('pCancel').onclick = closeModals;
+  $('pSave').onclick = () => {
+    const name = $('pName').value.trim();
+    const cal = evalExpr($('pCal').value) || 0, pro = evalExpr($('pPro').value) || 0;
+    if (!name) { $('pName').focus(); return; }
+    if (editingId) Object.assign(state.presets.find(x => x.id === editingId), { name, cal, pro });
+    else state.presets.push({ id: Date.now().toString(36), name, cal, pro });
+    save(); closeModals(); renderPresets();
+  };
+  $('pDelete').onclick = () => {
+    if (!confirm('Delete this preset?')) return;
+    state.presets = state.presets.filter(x => x.id !== editingId);
+    save(); closeModals(); renderPresets();
+  };
+  document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if (e.target === m) closeModals(); }));
+
+  // ---------- settings / history ----------
+  $('menuBtn').onclick = () => {
+    $('gCal').value = state.goals.cal; $('gPro').value = state.goals.pro;
+    const days = Object.keys(state.days).sort().reverse();
+    const hl = $('historyList');
+    hl.innerHTML = days.length ? '' : '<div class="hint">No days logged yet.</div>';
+    for (const d of days) {
+      const t = totals(d);
+      const row = document.createElement('div');
+      row.className = 'hist';
+      row.innerHTML = `<span>${prettyDay(d)}</span><span><span style="color:var(--cal)">${fmt(t.cal)}</span> cal · <span style="color:var(--pro)">${fmt(t.pro)}</span>g</span>`;
+      row.onclick = () => { viewDay = d; closeModals(); render(); };
+      hl.appendChild(row);
+    }
+    $('settingsModal').classList.add('show');
+  };
+  $('sCancel').onclick = closeModals;
+  $('sSave').onclick = () => {
+    state.goals.cal = Math.max(0, parseInt($('gCal').value) || 0);
+    state.goals.pro = Math.max(0, parseInt($('gPro').value) || 0);
+    save(); closeModals(); render();
+  };
+  $('exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `daily-tally-backup-${todayKey()}.json`; a.click();
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data.days || !data.presets) throw 0;
+      if (!confirm('Replace all current data with this backup?')) return;
+      state = data; save(); closeModals(); render(); toast('Backup restored');
+    } catch { alert('That file is not a valid backup.'); }
+    e.target.value = '';
+  };
+
+  // ---------- render ----------
+  function totals(day) {
+    return (state.days[day] || []).reduce((a, e) => ({ cal: a.cal + e.cal, pro: a.pro + e.pro }), { cal: 0, pro: 0 });
+  }
+  function render() {
+    const t = totals(viewDay), g = state.goals;
+    $('calTotal').textContent = fmt(t.cal); $('proTotal').textContent = fmt(t.pro);
+    $('calGoal').textContent = fmt(g.cal); $('proGoal').textContent = fmt(g.pro);
+    const left = (v, goal, unit) => goal ? (v <= goal ? `${fmt(goal - v)}${unit} left` : `${fmt(v - goal)}${unit} over`) : '';
+    $('calLeft').textContent = left(t.cal, g.cal, '');
+    $('proLeft').textContent = left(t.pro, g.pro, 'g');
+    $('calBar').style.width = Math.min(100, g.cal ? t.cal / g.cal * 100 : 0) + '%';
+    $('proBar').style.width = Math.min(100, g.pro ? t.pro / g.pro * 100 : 0) + '%';
+    $('calBar').style.background = g.cal && t.cal > g.cal ? 'var(--danger)' : '';
+
+    const isToday = viewDay === todayKey();
+    $('dateLabel').textContent = prettyDay(viewDay);
+    $('nextDay').disabled = isToday;
+    $('logTitle').textContent = isToday ? "Today's log" : `Log — ${prettyDay(viewDay)}`;
+
+    const list = state.days[viewDay] || [];
+    $('logCount').textContent = list.length ? `${list.length} item${list.length > 1 ? 's' : ''}` : '';
+    const log = $('log');
+    log.innerHTML = list.length ? '' : '<div class="empty">Nothing logged yet. Tap a preset or use the keypad.</div>';
+    for (const e of [...list].reverse()) {
+      const row = document.createElement('div');
+      row.className = 'entry';
+      const time = new Date(e.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      row.innerHTML = `<div class="en"><div class="nm"></div><div class="t">${time}</div></div>
+        <div class="ev"><span class="c">${fmt(e.cal)}</span> cal<br><span class="p">${fmt(e.pro)}</span>g</div>
+        <button class="del" aria-label="Remove">✕</button>`;
+      row.querySelector('.nm').textContent = e.name;
+      row.querySelector('.del').onclick = () => removeEntry(e.id);
+      log.appendChild(row);
+    }
+    renderPresets();
+  }
+  $('prevDay').onclick = () => { viewDay = shiftDay(viewDay, -1); render(); };
+  $('nextDay').onclick = () => { if (viewDay !== todayKey()) { viewDay = shiftDay(viewDay, 1); render(); } };
+
+  // Roll over to the new day automatically if the app is left open past midnight.
+  let lastToday = todayKey();
+  const checkRollover = () => { const t = todayKey(); if (t !== lastToday) { if (viewDay === lastToday) viewDay = t; lastToday = t; render(); } };
+  document.addEventListener('visibilitychange', checkRollover);
+  setInterval(checkRollover, 60000);
+
+  // ---------- toast ----------
+  let toastTimer, undoFn;
+  function toast(msg, undo) {
+    $('toastMsg').textContent = msg; undoFn = undo;
+    $('toastUndo').style.display = undo ? '' : 'none';
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500);
+  }
+  $('toastUndo').onclick = () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('show'); };
+
+  // Physical keyboard support (handy on desktop)
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const map = { Backspace: 'back', Enter: 'add', Escape: 'clear', Tab: null };
+    if (e.key === 'Tab') { e.preventDefault(); active = active === 'cal' ? 'pro' : 'cal'; renderCalc(); return; }
+    const k = map[e.key] ?? (/^[0-9.+-]$/.test(e.key) ? e.key : null);
+    if (k) document.querySelector(`.k[data-k="${k}"]`)?.click();
+  });
+
+  render(); renderCalc();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>

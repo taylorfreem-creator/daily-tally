@@ -1,0 +1,13 @@
+{
+  "name": "Daily Tally",
+  "short_name": "Tally",
+  "description": "Running calorie and protein calculator",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121417",
+  "theme_color": "#121417",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
