@@ -179,6 +179,19 @@
   </div>
 </div>
 
+<!-- Meal or snack? (asked when adding during a meal window) -->
+<div class="modal-bg" id="kindModal">
+  <div class="modal">
+    <h2 id="kindTitle">Log this as…</h2>
+    <div class="hint" id="kindSub"></div>
+    <div class="btnrow">
+      <button class="btn primary" id="kindMeal">Meal</button>
+      <button class="btn" id="kindSnack">Snack</button>
+    </div>
+    <button class="btn" id="kindCancel" style="background:transparent;color:var(--muted)">Cancel</button>
+  </div>
+</div>
+
 <!-- Settings -->
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
@@ -297,13 +310,37 @@
     if (h >= 17 && h < 20) return 'Dinner';     // 5 – 8 PM
     return 'Snack';                             // everything in between
   }
-  const updateNameHint = () => { $('nameInput').placeholder = `Label — blank = "${mealForNow()}"`; };
+  const updateNameHint = () => {
+    const m = mealForNow();
+    $('nameInput').placeholder = m === 'Snack' ? 'Label (optional) — blank = "Snack"' : `Label (optional) — blank asks ${m} or Snack`;
+  };
 
-  function addFromCalc() {
+  // Unlabeled entries: during a meal window ask "meal or snack?"; otherwise it's a snack.
+  function chooseKind(meal, cal, pro) {
+    return new Promise(resolve => {
+      $('kindTitle').textContent = 'Log this as…';
+      $('kindSub').textContent = `${fmt(cal)} cal · ${fmt(pro)}g protein`;
+      $('kindMeal').textContent = meal;
+      const done = v => { $('kindModal').classList.remove('show'); resolve(v); };
+      $('kindMeal').onclick = () => done(meal);
+      $('kindSnack').onclick = () => done('Snack');
+      $('kindCancel').onclick = () => done(null);
+      $('kindModal').onclick = e => { if (e.target === $('kindModal')) done(null); };
+      $('kindModal').classList.add('show');
+    });
+  }
+
+  async function addFromCalc() {
     const cal = evalExpr(expr.cal) || 0, pro = evalExpr(expr.pro) || 0;
     if (!cal && !pro) { toast('Enter calories or protein first'); return; }
     const keep = x => /[+-]./.test(x) ? x.replace(/[+-]$/, '') : '';
-    addEntry($('nameInput').value.trim() || mealForNow(), cal, pro, keep(expr.cal), keep(expr.pro));
+    let name = $('nameInput').value.trim();
+    if (!name) {
+      const meal = mealForNow();
+      name = meal === 'Snack' ? 'Snack' : await chooseKind(meal, cal, pro);
+      if (!name) return; // cancelled: keep what was typed
+    }
+    addEntry(name, cal, pro, keep(expr.cal), keep(expr.pro));
     expr.cal = expr.pro = ''; $('nameInput').value = ''; active = 'cal';
     $('photoRes').hidden = true;
     renderCalc();
