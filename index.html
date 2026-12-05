@@ -309,7 +309,9 @@
       { id: 'b', name: 'Breakfast', cal: 460, pro: 64, calExpr: '160+40+260', proExpr: '30+9+25' },
       { id: 'l', name: 'Lunch', cal: 390, pro: 38, calExpr: '110+180+100', proExpr: '18+20' },
       { id: 'd', name: 'Dinner', cal: 820, pro: 80 },
-      { id: 's', name: 'Snack', cal: 200, pro: 20 },
+      { id: 's', name: 'Snack 1', cal: 200, pro: 20 },
+      { id: 's2', name: 'Snack 2', cal: 150, pro: 10 },
+      { id: 's3', name: 'Snack 3', cal: 250, pro: 25 },
     ],
     days: {} // 'YYYY-MM-DD' -> [{id, name, cal, pro, t}]
   };
@@ -322,6 +324,15 @@
   state.health ||= {};    // 'YYYY-MM-DD' -> data synced from Samsung Health (Health Connect)
   state.units ||= 'lb';
   if (state.goals.cal === 2200) state.goals.cal = 3000; // old placeholder goal
+  // Three snack slots: rename the original "Snack" and add Snack 2 / Snack 3 once.
+  if (!state.snackSlots) {
+    const s1 = state.presets.find(p => p.id === 's');
+    if (s1 && s1.name === 'Snack') s1.name = 'Snack 1';
+    for (const id of ['s2', 's3']) {
+      if (!state.presets.some(p => p.id === id)) state.presets.push({ ...defaults.presets.find(p => p.id === id) });
+    }
+    state.snackSlots = true;
+  }
   // If saved presets still have the original placeholder values, swap in the real meals.
   const oldPlaceholders = { b: [450, 30], l: [650, 40], d: [750, 50] };
   for (const p of state.presets) {
