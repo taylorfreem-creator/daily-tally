@@ -18,8 +18,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import java.io.File;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -33,6 +35,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri cameraUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,10 +68,29 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                startActivityForResult(i, PICK_FILE);
+                String[] accept = params.getAcceptTypes();
+                boolean wantsImage = accept != null && accept.length > 0 && accept[0].startsWith("image");
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType(wantsImage ? "image/*" : "*/*");
+                // For photos, offer the camera too. The camera app saves the shot into our cache
+                // folder through a FileProvider, so the app itself needs no camera permission.
+                Intent chooser = Intent.createChooser(pick, wantsImage ? "Meal photo" : "Choose file");
+                if (wantsImage) {
+                    try {
+                        File dir = new File(getCacheDir(), "photos");
+                        dir.mkdirs();
+                        File shot = new File(dir, "meal.jpg");
+                        cameraUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", shot);
+                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                        cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                    } catch (Exception ignored) {
+                        cameraUri = null;
+                    }
+                }
+                startActivityForResult(chooser, PICK_FILE);
                 return true;
             }
         });
@@ -89,8 +111,12 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PICK_FILE && fileCallback != null) {
-            Uri[] result = (resultCode == RESULT_OK && data != null && data.getData() != null)
-                    ? new Uri[]{data.getData()} : null;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK) {
+                if (data != null && data.getData() != null) result = new Uri[]{data.getData()}; // picked from gallery
+                else if (cameraUri != null) result = new Uri[]{cameraUri};                     // took a photo
+            }
+            cameraUri = null;
             fileCallback.onReceiveValue(result);
             fileCallback = null;
         }

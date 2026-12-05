@@ -54,6 +54,15 @@
   .field .fl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .field .expr { font-size: 16px; font-variant-numeric: tabular-nums; word-break: break-all; min-height: 20px; }
   .field .res { font-size: 12px; color: var(--muted); min-height: 15px; }
+  .photobtn { width: 100%; margin-top: 8px; background: var(--card2); color: var(--text); border: 1px dashed var(--muted); border-radius: 10px; padding: 10px; font-size: 14px; cursor: pointer; }
+  .photobtn:disabled { opacity: .6; }
+  .photores { margin-top: 8px; background: var(--card2); border-radius: 10px; padding: 10px; display: flex; gap: 10px; font-size: 13px; }
+  .photores[hidden] { display: none; }
+  .photores img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; }
+  .photores .pi { flex: 1; min-width: 0; }
+  .photores .pi div { display: flex; justify-content: space-between; gap: 8px; }
+  .photores .pn2 { color: var(--muted); font-size: 12px; margin-top: 4px; display: block !important; }
+  .photores .x { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; align-self: flex-start; }
   .namefield { width: 100%; margin-top: 8px; background: var(--card2); border: 0; border-radius: 10px; padding: 10px; color: var(--text); font-size: 14px; }
   .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .k { background: var(--key); color: var(--text); border: 0; border-radius: 10px; height: 50px; font-size: 20px; cursor: pointer; user-select: none; }
@@ -136,7 +145,10 @@
         <div class="res" id="proRes"></div>
       </div>
     </div>
-    <input class="namefield" id="nameInput" placeholder="Label (optional) — e.g. protein shake" maxlength="40">
+    <input class="namefield" id="nameInput" placeholder="Label (optional) — e.g. protein shake" maxlength="60">
+    <button class="photobtn" id="photoBtn">📷 Estimate from a photo</button>
+    <input type="file" id="photoFile" accept="image/*" hidden>
+    <div class="photores" id="photoRes" hidden></div>
     <div class="keys">
       <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k op" data-k="back">⌫</button>
       <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k op" data-k="+">+</button>
@@ -178,6 +190,13 @@
     <div class="btnrow">
       <button class="btn" id="sCancel">Close</button>
       <button class="btn primary" id="sSave">Save goals</button>
+    </div>
+    <h2 style="margin-top:10px">Photo estimates</h2>
+    <div><label>Claude API key</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
+    <div class="hint">Needed for 📷 photo estimates. Get one at console.anthropic.com → API keys. It's stored only on this device and sent only to Anthropic. Each photo costs roughly 1–2¢.</div>
+    <div class="btnrow">
+      <button class="btn" id="apiKeyClear">Remove key</button>
+      <button class="btn primary" id="apiKeySave">Save key</button>
     </div>
     <h2 style="margin-top:10px">History</h2>
     <div id="historyList"></div>
@@ -286,8 +305,145 @@
     const keep = x => /[+-]./.test(x) ? x.replace(/[+-]$/, '') : '';
     addEntry($('nameInput').value.trim() || mealForNow(), cal, pro, keep(expr.cal), keep(expr.pro));
     expr.cal = expr.pro = ''; $('nameInput').value = ''; active = 'cal';
+    $('photoRes').hidden = true;
     renderCalc();
   }
+
+  // ---------- photo estimates (Claude vision) ----------
+  // The API key lives only in this device's localStorage, never in backups.
+  const API_KEY_STORE = 'dailyTally.apiKey';
+  const MEAL_SCHEMA = {
+    type: 'object',
+    properties: {
+      label: { type: 'string', description: 'Short name for the meal, e.g. "Chicken burrito bowl"' },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            portion: { type: 'string', description: 'Estimated amount, e.g. "1 cup", "6 oz"' },
+            calories: { type: 'integer' },
+            protein_g: { type: 'integer' },
+          },
+          required: ['name', 'portion', 'calories', 'protein_g'],
+          additionalProperties: false,
+        },
+      },
+      confidence: { type: 'string', enum: ['low', 'medium', 'high'] },
+      notes: { type: 'string', description: 'One short sentence on assumptions, or why no food was found' },
+    },
+    required: ['label', 'items', 'confidence', 'notes'],
+    additionalProperties: false,
+  };
+  const SYSTEM_PROMPT = `You estimate calories and protein from photos for someone's personal daily food log.
+List each distinct food or drink you can see as its own item. Judge portion sizes from visual cues such as plate and bowl size, utensils, hands and packaging; if a nutrition label or menu is visible, use its numbers.
+If the user adds a note about the meal, trust it over what the photo suggests (for example, extra sauce, half eaten, or a specific brand).
+Round calories to the nearest 5 and protein to the nearest gram. Set confidence to low when portions or ingredients are hard to see.
+If the photo shows no food or drink, return an empty items list and explain in notes.`;
+
+  let AnthropicSDK = null;
+  async function claudeClient() {
+    const apiKey = localStorage.getItem(API_KEY_STORE);
+    if (!apiKey) return null;
+    AnthropicSDK ||= (await import('https://esm.sh/@anthropic-ai/sdk')).default;
+    // Calling from the browser is fine here: it's the user's own key on their own device.
+    return new AnthropicSDK({ apiKey, dangerouslyAllowBrowser: true });
+  }
+
+  // Shrink the photo before upload: faster on mobile data and cheaper.
+  async function photoToJpeg(file, maxSide = 1568) {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const dataUrl = c.toDataURL('image/jpeg', 0.85);
+    return { dataUrl, base64: dataUrl.split(',')[1] };
+  }
+
+  async function estimateFromPhoto(base64, note) {
+    const client = await claudeClient();
+    const response = await client.beta.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: MEAL_SCHEMA } },
+      system: SYSTEM_PROMPT,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: base64 } },
+          { type: 'text', text: note ? `Estimate this meal. My note about it: ${note}` : 'Estimate this meal.' },
+        ],
+      }],
+    });
+    if (response.stop_reason === 'refusal') throw new Error("Claude couldn't estimate this photo.");
+    if (response.stop_reason === 'max_tokens') throw new Error('The estimate was cut off. Please try again.');
+    const text = response.content.find(b => b.type === 'text')?.text;
+    if (!text) throw new Error('No estimate came back. Please try again.');
+    return JSON.parse(text);
+  }
+
+  function friendlyError(e) {
+    const A = AnthropicSDK;
+    if (A && e instanceof A.AuthenticationError) return 'Your API key was rejected. Check it in ⚙ settings.';
+    if (A && e instanceof A.PermissionDeniedError) return "That API key isn't allowed to use this model.";
+    if (A && e instanceof A.RateLimitError) return 'Too many requests (or out of API credit). Try again shortly.';
+    if (A && e instanceof A.APIConnectionError) return 'No connection to Claude. Check your internet.';
+    if (A && e instanceof A.APIError) return `Claude error (${e.status ?? '?'}): ${e.message}`;
+    if (e && /Failed to fetch|import/i.test(e.message || '')) return 'Photo estimates need an internet connection.';
+    return (e && e.message) || 'Something went wrong.';
+  }
+
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // Put the estimate into the keypad fields so it can be checked and tweaked before Add.
+  function applyEstimate(est, dataUrl) {
+    const items = (est.items || []).filter(i => i.calories > 0 || i.protein_g > 0);
+    const panel = $('photoRes');
+    panel.hidden = false;
+    if (!items.length) {
+      panel.innerHTML = `<img src="${dataUrl}" alt=""><div class="pi"><b>No food found</b><span class="pn2">${esc(est.notes || '')}</span></div><button class="x" aria-label="Dismiss">✕</button>`;
+    } else {
+      expr.cal = items.map(i => Math.round(i.calories)).join('+');
+      expr.pro = items.map(i => Math.round(i.protein_g)).join('+');
+      if (!$('nameInput').value.trim()) $('nameInput').value = (est.label || '').slice(0, 60);
+      active = 'cal';
+      renderCalc();
+      const rows = items.map(i => `<div><span>${esc(i.name)} <span style="color:var(--muted)">(${esc(i.portion)})</span></span><span><span style="color:var(--cal)">${Math.round(i.calories)}</span> · <span style="color:var(--pro)">${Math.round(i.protein_g)}g</span></span></div>`).join('');
+      panel.innerHTML = `<img src="${dataUrl}" alt=""><div class="pi">${rows}<span class="pn2">${esc(est.confidence)} confidence · ${esc(est.notes || '')} Check the numbers, then tap Add.</span></div><button class="x" aria-label="Dismiss">✕</button>`;
+    }
+    panel.querySelector('.x').onclick = () => { panel.hidden = true; };
+  }
+
+  $('photoBtn').onclick = () => {
+    if (!localStorage.getItem(API_KEY_STORE)) {
+      toast('Add your Claude API key in ⚙ settings first');
+      $('menuBtn').click();
+      setTimeout(() => $('apiKeyInput').focus(), 100);
+      return;
+    }
+    $('photoFile').click();
+  };
+  $('photoFile').onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const btn = $('photoBtn');
+    btn.disabled = true; btn.textContent = '⏳ Estimating… (about 10–20 s)';
+    try {
+      const { dataUrl, base64 } = await photoToJpeg(file);
+      const est = await estimateFromPhoto(base64, $('nameInput').value.trim());
+      applyEstimate(est, dataUrl);
+    } catch (err) {
+      toast(friendlyError(err));
+    } finally {
+      btn.disabled = false; btn.textContent = '📷 Estimate from a photo';
+    }
+  };
+  window.__tallyTest = { applyEstimate, photoToJpeg, estimateFromPhoto, friendlyError }; // used by local UI tests only
 
   // ---------- entries ----------
   function addEntry(name, cal, pro, calExpr = '', proExpr = '') {
@@ -386,6 +542,7 @@
   // ---------- settings / history ----------
   $('menuBtn').onclick = () => {
     $('gCal').value = state.goals.cal; $('gPro').value = state.goals.pro;
+    $('apiKeyInput').value = localStorage.getItem(API_KEY_STORE) || '';
     const days = Object.keys(state.days).sort().reverse();
     const hl = $('historyList');
     hl.innerHTML = days.length ? '' : '<div class="hint">No days logged yet.</div>';
@@ -400,6 +557,16 @@
     $('settingsModal').classList.add('show');
   };
   $('sCancel').onclick = closeModals;
+  $('apiKeySave').onclick = () => {
+    const k = $('apiKeyInput').value.trim();
+    if (!k) { $('apiKeyInput').focus(); return; }
+    localStorage.setItem(API_KEY_STORE, k);
+    toast('API key saved on this device');
+  };
+  $('apiKeyClear').onclick = () => {
+    localStorage.removeItem(API_KEY_STORE); $('apiKeyInput').value = '';
+    toast('API key removed');
+  };
   $('sSave').onclick = () => {
     state.goals.cal = Math.max(0, parseInt($('gCal').value) || 0);
     state.goals.pro = Math.max(0, parseInt($('gPro').value) || 0);
