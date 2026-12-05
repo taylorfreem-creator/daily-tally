@@ -63,6 +63,14 @@
   .photores .pi div { display: flex; justify-content: space-between; gap: 8px; }
   .photores .pn2 { color: var(--muted); font-size: 12px; margin-top: 4px; display: block !important; }
   .photores .x { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; align-self: flex-start; }
+  .chat { display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow-y: auto; }
+  .msg { padding: 9px 11px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; line-height: 1.4; }
+  .msg.me { background: var(--pro); color: #06121c; align-self: flex-end; max-width: 85%; }
+  .msg.ai { background: var(--card2); align-self: flex-start; max-width: 95%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--card2); color: var(--text); border: 0; border-radius: 14px; padding: 7px 10px; font-size: 13px; cursor: pointer; }
+  .askrow { display: flex; gap: 8px; }
+  .askrow textarea { flex: 1; background: var(--card2); border: 0; border-radius: 10px; padding: 10px; color: var(--text); font: inherit; font-size: 15px; resize: none; }
   .namefield { width: 100%; margin-top: 8px; background: var(--card2); border: 0; border-radius: 10px; padding: 10px; color: var(--text); font-size: 14px; }
   .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .k { background: var(--key); color: var(--text); border: 0; border-radius: 10px; height: 50px; font-size: 20px; cursor: pointer; user-select: none; }
@@ -108,6 +116,7 @@
       <button class="iconbtn" id="prevDay" aria-label="Previous day">‹</button>
       <span id="dateLabel">Today</span>
       <button class="iconbtn" id="nextDay" aria-label="Next day">›</button>
+      <button class="iconbtn" id="askBtn" aria-label="Ask about my log">💬</button>
       <button class="iconbtn" id="menuBtn" aria-label="Settings">⚙</button>
     </div>
   </header>
@@ -176,6 +185,26 @@
       <button class="btn" id="pCancel">Cancel</button>
       <button class="btn primary" id="pSave">Save</button>
     </div>
+  </div>
+</div>
+
+<!-- Ask about my log -->
+<div class="modal-bg" id="askModal">
+  <div class="modal">
+    <h2>Ask about your log</h2>
+    <div class="chips" id="askChips">
+      <button class="chip">How am I doing today?</button>
+      <button class="chip">Average calories and protein this week?</button>
+      <button class="chip">Which days did I hit my protein goal?</button>
+      <button class="chip">What do I snack on most?</button>
+    </div>
+    <div class="chat" id="askChat"></div>
+    <div class="askrow">
+      <textarea id="askInput" rows="2" placeholder="Ask anything about what you've logged…"></textarea>
+      <button class="btn primary" id="askSend" style="flex:0 0 auto">Ask</button>
+    </div>
+    <div class="hint">Claude reads your full log to answer. Uses your API key (about 1¢ per question).</div>
+    <div class="btnrow"><button class="btn" id="askNew">New chat</button><button class="btn" id="askClose">Close</button></div>
   </div>
 </div>
 
@@ -480,7 +509,76 @@ If the photo shows no food or drink, return an empty items list and explain in n
       btn.disabled = false; btn.textContent = '📷 Estimate from a photo';
     }
   };
-  window.__tallyTest = { applyEstimate, photoToJpeg, estimateFromPhoto, friendlyError }; // used by local UI tests only
+  // ---------- ask questions about the log (Claude) ----------
+  // The whole log goes along as compact CSV so Claude can do the math over any range.
+  function logAsCsv() {
+    const lines = ['date,time,item,calories,protein_g'];
+    for (const day of Object.keys(state.days).sort()) {
+      for (const e of state.days[day]) {
+        const t = new Date(e.t).toTimeString().slice(0, 5);
+        lines.push(`${day},${t},"${String(e.name).replace(/"/g, "'")}",${e.cal},${e.pro}`);
+      }
+    }
+    return lines.join(String.fromCharCode(10));
+  }
+  let askHistory = [];
+  function addBubble(text, who) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + who; d.textContent = text;
+    $('askChat').appendChild(d); $('askChat').scrollTop = 1e9;
+    return d;
+  }
+  async function askLog(question) {
+    question = question.trim();
+    if (!question) return;
+    if (!localStorage.getItem(API_KEY_STORE)) {
+      toast('Add your Claude API key in ⚙ settings first');
+      closeModals(); $('menuBtn').click(); return;
+    }
+    $('askInput').value = '';
+    addBubble(question, 'me');
+    const pending = addBubble('Thinking…', 'ai');
+    $('askSend').disabled = true;
+    const now = new Date();
+    const system = `You answer questions about the user's personal calorie and protein log from the Daily Tally app.
+Today is ${todayKey()} (${now.toLocaleDateString(undefined, { weekday: 'long' })}), and it is ${now.toTimeString().slice(0, 5)} now.
+Daily goals: ${state.goals.cal} calories and ${state.goals.pro} g protein.
+Saved meal presets: ${state.presets.map(p => `${p.name} ${p.cal} cal / ${p.pro} g`).join('; ')}.
+The full log is below as CSV (one row per logged item; a day with no rows had nothing logged).
+Compute totals and averages carefully from the rows. Days with nothing logged are not zero-calorie days unless the user says so; mention when gaps affect an average.
+Answer briefly in plain text for a phone screen: no markdown tables, no headings, at most a few short lines or a short list.
+
+${logAsCsv()}`;
+    const messages = [...askHistory, { role: 'user', content: question }];
+    try {
+      const client = await claudeClient();
+      const response = await client.beta.messages.create({
+        model: 'claude-opus-5-5',
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: 'medium' },
+        system,
+        messages,
+      });
+      if (response.stop_reason === 'refusal') throw new Error("Claude couldn't answer that one.");
+      const answer = response.content.filter(b => b.type === 'text').map(b => b.text).join('').trim() || '(no answer)';
+      pending.textContent = answer;
+      askHistory = [...messages, { role: 'assistant', content: answer }].slice(-12); // keep follow-ups short
+    } catch (err) {
+      pending.textContent = friendlyError(err);
+    } finally {
+      $('askSend').disabled = false; $('askChat').scrollTop = 1e9;
+    }
+  }
+  $('askBtn').onclick = () => { $('askModal').classList.add('show'); setTimeout(() => $('askInput').focus(), 50); };
+  $('askClose').onclick = () => closeModals();
+  $('askNew').onclick = () => { askHistory = []; $('askChat').innerHTML = ''; };
+  $('askSend').onclick = () => askLog($('askInput').value);
+  $('askInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askLog($('askInput').value); } });
+  $('askChips').querySelectorAll('.chip').forEach(c => c.onclick = () => askLog(c.textContent));
+
+  window.__tallyTest = { logAsCsv, askLog, applyEstimate, photoToJpeg, estimateFromPhoto, friendlyError }; // used by local UI tests only
 
   // ---------- entries ----------
   function addEntry(name, cal, pro, calExpr = '', proExpr = '') {
