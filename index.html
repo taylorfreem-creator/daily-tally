@@ -38,7 +38,7 @@
   .linkbtn { background: none; border: 0; color: var(--pro); font-size: 13px; cursor: pointer; padding: 4px; }
 
   .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-  .preset { background: var(--card); border: 1px solid transparent; border-radius: 12px; padding: 10px; text-align: left; color: var(--text); cursor: pointer; }
+  .preset { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: var(--card); border: 1px solid transparent; border-radius: 12px; padding: 10px; text-align: left; color: var(--text); cursor: pointer; }
   .preset:active { background: var(--card2); }
   .preset .pn { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .preset .pv { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -116,7 +116,7 @@
     </div>
   </div>
 
-  <div class="section-title"><span>Quick add</span><button class="linkbtn" id="editPresets">Edit</button></div>
+  <div class="section-title"><span>Quick add <span style="opacity:.7">· hold a meal to edit</span></span><button class="linkbtn" id="editPresets">Edit</button></div>
   <div class="presets" id="presets"></div>
 
   <div class="calc">
@@ -305,7 +305,13 @@
       b.className = 'preset';
       b.innerHTML = `<div class="pn"></div><div class="pv"><b style="color:var(--cal)">${fmt(p.cal)}</b> cal · <b style="color:var(--pro)">${fmt(p.pro)}</b>g</div>`;
       b.querySelector('.pn').textContent = (editMode ? '✎ ' : '+ ') + p.name;
-      b.onclick = () => editMode ? openPreset(p.id) : addEntry(p.name, p.cal, p.pro);
+      // Tap = add (or edit in edit mode). Press and hold = edit this meal.
+      let holdTimer, held = false;
+      const cancelHold = () => clearTimeout(holdTimer);
+      b.addEventListener('pointerdown', () => { held = false; holdTimer = setTimeout(() => { held = true; navigator.vibrate?.(20); openPreset(p.id); }, 500); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, cancelHold));
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      b.onclick = () => { if (held) { held = false; return; } editMode ? openPreset(p.id) : addEntry(p.name, p.cal, p.pro); };
       wrap.appendChild(b);
     }
     if (editMode) {
