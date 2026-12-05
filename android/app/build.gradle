@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 def buildNumber = (System.getenv('VERSION_CODE') ?: '1').toInteger()
@@ -7,12 +8,12 @@ def keystorePath = System.getenv('KEYSTORE_PATH')
 
 android {
     namespace 'com.dailytally.app'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.dailytally.app'
-        minSdk 24
-        targetSdk 34
+        minSdk 26
+        targetSdk 35
         versionCode buildNumber
         versionName "1.0.${buildNumber}"
     }
@@ -42,7 +43,15 @@ android {
     }
 }
 
+kotlin {
+    jvmToolchain(17)
+}
+
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
-    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.activity:activity-ktx:1.10.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'androidx.health.connect:connect-client:1.1.0'
 }
