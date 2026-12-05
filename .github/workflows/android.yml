@@ -1,0 +1,72 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Bundle the web app into the APK
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res/mipmap-xxxhdpi
+          cp index.html manifest.json icon.svg icon-192.png icon-512.png android/app/src/main/assets/
+          cp icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Load signing key
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tally.p12"
+            echo "path=$RUNNER_TEMP/tally.p12" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No signing key secret yet - building a test APK only, nothing will be published."
+          fi
+
+      - name: Build signed release APK
+        if: steps.key.outputs.path != ''
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ steps.key.outputs.path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Build test APK (no signing key yet)
+        if: steps.key.outputs.path == ''
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Publish APK as the latest release
+        if: steps.key.outputs.path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk DailyTally.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest DailyTally.apk \
+            --title "Daily Tally (build ${{ github.run_number }})" \
+            --notes "On your Android phone, download DailyTally.apk and open it to install or update." \
+            --latest

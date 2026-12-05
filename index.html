@@ -406,9 +406,11 @@
     save(); closeModals(); render();
   };
   $('exportBtn').onclick = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(state, null, 2), fileName = `daily-tally-backup-${todayKey()}.json`;
+    if (window.AndroidBridge) { AndroidBridge.saveBackup(fileName, json); return; } // inside the APK
+    const blob = new Blob([json], { type: 'application/json' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `daily-tally-backup-${todayKey()}.json`; a.click();
+    a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
   };
   $('importBtn').onclick = () => $('importFile').click();
   $('importFile').onchange = async e => {
@@ -502,7 +504,7 @@
   updateNameHint(); setInterval(updateNameHint, 60000);
   document.addEventListener('visibilitychange', updateNameHint);
   render(); renderCalc();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>
