@@ -270,11 +270,21 @@
     renderCalc();
   }));
 
+  // Name an unlabeled entry after the meal you're probably eating right now.
+  function mealForNow(d = new Date()) {
+    const h = d.getHours() + d.getMinutes() / 60;
+    if (h >= 4 && h < 10) return 'Breakfast';   // before 10 AM (after 4 AM)
+    if (h >= 11 && h < 14) return 'Lunch';      // 11 AM – 2 PM
+    if (h >= 17 && h < 20) return 'Dinner';     // 5 – 8 PM
+    return 'Snack';                             // everything in between
+  }
+  const updateNameHint = () => { $('nameInput').placeholder = `Label — blank = "${mealForNow()}"`; };
+
   function addFromCalc() {
     const cal = evalExpr(expr.cal) || 0, pro = evalExpr(expr.pro) || 0;
     if (!cal && !pro) { toast('Enter calories or protein first'); return; }
     const keep = x => /[+-]./.test(x) ? x.replace(/[+-]$/, '') : '';
-    addEntry($('nameInput').value.trim() || 'Quick add', cal, pro, keep(expr.cal), keep(expr.pro));
+    addEntry($('nameInput').value.trim() || mealForNow(), cal, pro, keep(expr.cal), keep(expr.pro));
     expr.cal = expr.pro = ''; $('nameInput').value = ''; active = 'cal';
     renderCalc();
   }
@@ -489,6 +499,8 @@
   };
   window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Installed! Find Tally on your home screen'); });
 
+  updateNameHint(); setInterval(updateNameHint, 60000);
+  document.addEventListener('visibilitychange', updateNameHint);
   render(); renderCalc();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
