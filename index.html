@@ -18,9 +18,9 @@
   body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   .app { max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
   header { display: flex; align-items: center; justify-content: space-between; }
-  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
-  .datenav { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
-  .iconbtn { background: var(--card2); color: var(--text); border: 0; border-radius: 10px; min-width: 36px; height: 36px; font-size: 16px; cursor: pointer; padding: 0 10px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .datenav { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+  .iconbtn { background: var(--card2); color: var(--text); border: 0; border-radius: 10px; min-width: 34px; height: 34px; font-size: 15px; cursor: pointer; padding: 0 8px; }
   .iconbtn:disabled { opacity: .3; }
 
   .installbar { background: var(--pro); color: #06121c; border: 0; border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
@@ -93,6 +93,22 @@
   .modal { background: var(--card); width: 100%; max-width: 480px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; max-height: 85vh; overflow-y: auto; }
   .modal h2 { margin: 0 0 4px; font-size: 17px; }
   .modal label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .modal select { width: 100%; background: var(--card2); border: 0; border-radius: 10px; padding: 11px; color: var(--text); font-size: 16px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { background: var(--card2); border-radius: 10px; padding: 9px 10px; }
+  .tile .tl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .tile .tv { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .ts { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .tile.wide { grid-column: 1 / -1; }
+  .chip.on { background: var(--pro); color: #06121c; font-weight: 600; }
+  .trow { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr 0.9fr 1fr; gap: 4px; font-size: 12.5px; padding: 7px 0; border-top: 1px solid var(--card2); font-variant-numeric: tabular-nums; }
+  .trow.head { color: var(--muted); font-size: 11px; border-top: 0; text-transform: uppercase; }
+  .trow span:not(:first-child) { text-align: right; }
+  .trow .ex { grid-column: 1 / -1; color: var(--muted); font-size: 11.5px; text-align: left !important; }
+  .legend { display: flex; gap: 12px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .weightrow { display: flex; gap: 8px; align-items: flex-end; }
+  .weightrow > div { flex: 1; }
   .modal input { width: 100%; background: var(--card2); border: 0; border-radius: 10px; padding: 11px; color: var(--text); font-size: 16px; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .btnrow { display: flex; gap: 8px; margin-top: 6px; }
@@ -116,6 +132,7 @@
       <button class="iconbtn" id="prevDay" aria-label="Previous day">‹</button>
       <span id="dateLabel">Today</span>
       <button class="iconbtn" id="nextDay" aria-label="Next day">›</button>
+      <button class="iconbtn" id="trendsBtn" aria-label="Trends">📈</button>
       <button class="iconbtn" id="askBtn" aria-label="Ask about my log">💬</button>
       <button class="iconbtn" id="menuBtn" aria-label="Settings">⚙</button>
     </div>
@@ -188,6 +205,28 @@
   </div>
 </div>
 
+<!-- Trends: eaten vs burned vs weight -->
+<div class="modal-bg" id="trendsModal">
+  <div class="modal">
+    <h2>Trends</h2>
+    <div class="chips" id="rangeChips">
+      <button class="chip" data-n="7">7 days</button>
+      <button class="chip" data-n="14">14 days</button>
+      <button class="chip" data-n="30">30 days</button>
+      <button class="chip" data-n="90">90 days</button>
+    </div>
+    <div class="weightrow">
+      <div><label>Today's weight (<span id="wUnit">lb</span>)</label><input id="wInput" inputmode="decimal" placeholder="e.g. 182.4"></div>
+      <button class="btn primary" id="wSave" style="flex:0 0 auto">Save</button>
+    </div>
+    <div class="hint" id="healthLine"></div>
+    <div class="tiles" id="trendTiles"></div>
+    <div id="trendChart"></div>
+    <div id="trendTable"></div>
+    <div class="btnrow"><button class="btn" id="trendsClose">Close</button></div>
+  </div>
+</div>
+
 <!-- Ask about my log -->
 <div class="modal-bg" id="askModal">
   <div class="modal">
@@ -233,6 +272,13 @@
       <button class="btn" id="sCancel">Close</button>
       <button class="btn primary" id="sSave">Save goals</button>
     </div>
+    <h2 style="margin-top:10px">Samsung Health</h2>
+    <div class="hint" id="healthStatus"></div>
+    <div class="btnrow" id="healthBtns">
+      <button class="btn primary" id="healthConnect">Connect</button>
+      <button class="btn" id="healthSync">Sync now</button>
+    </div>
+    <div><label>Weight units</label><select id="unitSel"><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select></div>
     <h2 style="margin-top:10px">Photo estimates</h2>
     <div><label>Claude API key</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
     <div class="hint">Needed for 📷 photo estimates. Get one at console.anthropic.com → API keys. It's stored only on this device and sent only to Anthropic. Each photo costs roughly 1–2¢.</div>
@@ -272,6 +318,9 @@
   try { state = JSON.parse(localStorage.getItem(KEY)) || structuredClone(defaults); }
   catch { state = structuredClone(defaults); }
   state.goals ||= defaults.goals; state.presets ||= []; state.days ||= {};
+  state.weights ||= {};   // 'YYYY-MM-DD' -> kg, entered in this app
+  state.health ||= {};    // 'YYYY-MM-DD' -> data synced from Samsung Health (Health Connect)
+  state.units ||= 'lb';
   if (state.goals.cal === 2200) state.goals.cal = 3000; // old placeholder goal
   // If saved presets still have the original placeholder values, swap in the real meals.
   const oldPlaceholders = { b: [450, 30], l: [650, 40], d: [750, 50] };
@@ -548,7 +597,7 @@ The full log is below as CSV (one row per logged item; a day with no rows had no
 Compute totals and averages carefully from the rows. Days with nothing logged are not zero-calorie days unless the user says so; mention when gaps affect an average.
 Answer briefly in plain text for a phone screen: no markdown tables, no headings, at most a few short lines or a short list.
 
-${logAsCsv()}`;
+${logAsCsv()}${healthSection()}`;
     const messages = [...askHistory, { role: 'user', content: question }];
     try {
       const client = await claudeClient();
@@ -678,6 +727,8 @@ ${logAsCsv()}`;
   $('menuBtn').onclick = () => {
     $('gCal').value = state.goals.cal; $('gPro').value = state.goals.pro;
     $('apiKeyInput').value = localStorage.getItem(API_KEY_STORE) || '';
+    $('unitSel').value = state.units;
+    refreshHealthStatus();
     const days = Object.keys(state.days).sort().reverse();
     const hl = $('historyList');
     hl.innerHTML = days.length ? '' : '<div class="hint">No days logged yet.</div>';
@@ -735,7 +786,8 @@ ${logAsCsv()}`;
     $('calTotal').textContent = fmt(t.cal); $('proTotal').textContent = fmt(t.pro);
     $('calGoal').textContent = fmt(g.cal); $('proGoal').textContent = fmt(g.pro);
     const left = (v, goal, unit) => goal ? (v <= goal ? `${fmt(goal - v)}${unit} left` : `${fmt(v - goal)}${unit} over`) : '';
-    $('calLeft').textContent = left(t.cal, g.cal, '');
+    const burned = state.health[viewDay]?.totalKcal;
+    $('calLeft').textContent = left(t.cal, g.cal, '') + (burned ? ` · ${fmt(burned)} burned${viewDay === todayKey() ? ' so far' : ''}` : '');
     $('proLeft').textContent = left(t.pro, g.pro, 'g');
     $('calBar').style.width = Math.min(100, g.cal ? t.cal / g.cal * 100 : 0) + '%';
     $('proBar').style.width = Math.min(100, g.pro ? t.pro / g.pro * 100 : 0) + '%';
@@ -805,7 +857,203 @@ ${logAsCsv()}`;
 
   updateNameHint(); setInterval(updateNameHint, 60000);
   document.addEventListener('visibilitychange', updateNameHint);
+  // ---------- Samsung Health (Health Connect, APK only) ----------
+  const NL = String.fromCharCode(10);
+  const healthCalls = {};
+  let healthSeq = 0;
+  window.__healthResult = (id, ok, json) => {
+    const c = healthCalls[id]; if (!c) return;
+    delete healthCalls[id];
+    const v = JSON.parse(json);
+    ok ? c.resolve(v) : c.reject(new Error(v.error || 'Health Connect error'));
+  };
+  const hasHealth = () => !!(window.AndroidBridge && window.AndroidBridge.health);
+  function health(action, args = {}) {
+    return new Promise((resolve, reject) => {
+      const id = 'h' + (++healthSeq);
+      healthCalls[id] = { resolve, reject };
+      window.AndroidBridge.health(id, action, JSON.stringify(args));
+    });
+  }
+  async function syncHealth(days = 90) {
+    if (!hasHealth()) return false;
+    const st = await health('status');
+    if (!st.someGranted) return false;
+    const data = await health('readDays', { start: shiftDay(todayKey(), -(days - 1)), end: todayKey() });
+    // Replace the synced window so deleted Samsung Health entries disappear here too.
+    for (let i = 0; i < days; i++) delete state.health[shiftDay(todayKey(), -i)];
+    Object.assign(state.health, data);
+    state.healthSyncedAt = Date.now();
+    save();
+    return true;
+  }
+  async function refreshHealthStatus() {
+    const line = $('healthStatus'), btns = $('healthBtns');
+    if (!hasHealth()) {
+      line.textContent = 'Install the Daily Tally Android app (APK) to bring in exercise, calories burned and weight from Samsung Health. You can still log weight by hand in 📈 Trends.';
+      btns.style.display = 'none';
+      return;
+    }
+    btns.style.display = '';
+    line.textContent = 'Checking…';
+    try {
+      const st = await health('status');
+      if (st.status === 'unavailable') { line.textContent = "Health Connect isn't available on this phone."; btns.style.display = 'none'; return; }
+      if (st.status === 'update_required') { line.textContent = 'Health Connect needs to be installed or updated first. Tap Connect to open the Play Store.'; $('healthConnect').textContent = 'Connect'; return; }
+      const when = state.healthSyncedAt ? new Date(state.healthSyncedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never';
+      line.textContent = st.connected ? `Connected. Last sync: ${when}.`
+        : st.someGranted ? `Partly connected (some data types are off). Last sync: ${when}.`
+        : 'Not connected. In Samsung Health, turn on Settings → Health Connect first, then tap Connect.';
+      $('healthConnect').textContent = st.connected ? 'Manage access' : 'Connect';
+      $('healthConnect').dataset.connected = st.connected ? '1' : '';
+    } catch (e) { line.textContent = 'Health Connect error: ' + e.message; }
+  }
+  $('healthConnect').onclick = async () => {
+    try {
+      if ($('healthConnect').dataset.connected) { await health('openSettings'); return; }
+      const st = await health('connect');
+      if (st.someGranted) { await syncHealth(); toast('Samsung Health connected'); render(); }
+    } catch (e) { toast('Health Connect error: ' + e.message); }
+    refreshHealthStatus();
+  };
+  $('healthSync').onclick = async () => {
+    try { toast((await syncHealth()) ? 'Synced from Samsung Health' : 'Connect Samsung Health first'); render(); }
+    catch (e) { toast('Sync failed: ' + e.message); }
+    refreshHealthStatus();
+  };
+  $('unitSel').onchange = () => { state.units = $('unitSel').value; save(); };
+
+  // ---------- Trends ----------
+  const KG_PER_LB = 0.45359237;
+  const toUnit = kg => state.units === 'kg' ? kg : kg / KG_PER_LB;
+  const fromUnit = v => state.units === 'kg' ? v : v * KG_PER_LB;
+  const fmtW = kg => (Math.round(toUnit(kg) * 10) / 10).toFixed(1);
+  const weightFor = d => state.weights[d] ?? state.health[d]?.weightKg ?? null;
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const signed = (n, unit = '') => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n)) + unit;
+
+  function dayRow(d) {
+    const t = totals(d), h = state.health[d] || {};
+    return { d, logged: (state.days[d] || []).length > 0, cal: t.cal, pro: t.pro,
+      burned: h.totalKcal ?? null, active: h.activeKcal ?? null, steps: h.steps ?? null,
+      exMin: h.exerciseMin ?? null, ex: h.exercises || [], w: weightFor(d), partial: d === todayKey() };
+  }
+
+  let trendDays = 14;
+  function renderTrends() {
+    $('wUnit').textContent = state.units;
+    const tw = state.weights[todayKey()];
+    $('wInput').placeholder = tw ? `saved: ${fmtW(tw)}` : (state.units === 'kg' ? 'e.g. 82.5' : 'e.g. 182.4');
+    document.querySelectorAll('#rangeChips .chip').forEach(c => c.classList.toggle('on', +c.dataset.n === trendDays));
+    const rows = [];
+    for (let i = trendDays - 1; i >= 0; i--) rows.push(dayRow(shiftDay(todayKey(), -i)));
+
+    const full = rows.filter(r => !r.partial);                 // today is still in progress
+    const logged = full.filter(r => r.logged);
+    const withBurn = full.filter(r => r.logged && r.burned != null);
+    const weights = rows.filter(r => r.w != null);
+    const proHit = logged.filter(r => r.pro >= state.goals.pro).length;
+    const net = withBurn.map(r => r.cal - r.burned);
+    const tiles = [];
+    tiles.push(['Avg eaten', logged.length ? fmt(Math.round(avg(logged.map(r => r.cal)))) + ' cal' : '—', `${logged.length} logged day${logged.length === 1 ? '' : 's'}`]);
+    tiles.push(['Avg burned', withBurn.length ? fmt(Math.round(avg(withBurn.map(r => r.burned)))) + ' cal' : '—', withBurn.length ? 'from Samsung Health' : 'connect Samsung Health']);
+    tiles.push(['Avg net', net.length ? signed(Math.round(avg(net)), ' cal') : '—', net.length ? (avg(net) < 0 ? 'deficit per day' : 'surplus per day') : 'needs eaten + burned']);
+    tiles.push(['Avg protein', logged.length ? fmt(Math.round(avg(logged.map(r => r.pro)))) + 'g' : '—', logged.length ? `goal hit ${proHit}/${logged.length} days` : '']);
+    let wText = '—', wSub = 'log weight above';
+    if (weights.length >= 2) {
+      const first = weights[0], last = weights[weights.length - 1];
+      const diff = toUnit(last.w) - toUnit(first.w);
+      wText = `${fmtW(first.w)} → ${fmtW(last.w)} ${state.units}`;
+      wSub = `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff).toFixed(1)} ${state.units} since ${prettyDay(first.d)}`;
+      if (net.length >= 3) {
+        // ~3500 cal per lb (7700 per kg) — a rough check of the log vs. the scale.
+        const expectedLb = net.reduce((a, b) => a + b, 0) / 3500;
+        const expected = state.units === 'kg' ? expectedLb * KG_PER_LB : expectedLb;
+        wSub += ` · calories suggest ${expected > 0 ? '+' : expected < 0 ? '−' : ''}${Math.abs(expected).toFixed(1)}`;
+      }
+    } else if (weights.length === 1) { wText = `${fmtW(weights[0].w)} ${state.units}`; wSub = 'need 2+ weigh-ins for a trend'; }
+    tiles.push(['Weight', wText, wSub, true]);
+    $('trendTiles').innerHTML = tiles.map(([l, v, sub, wide]) => `<div class="tile${wide ? ' wide' : ''}"><div class="tl">${l}</div><div class="tv">${v}</div><div class="ts">${esc(sub || '')}</div></div>`).join('');
+
+    // Chart: eaten bars, burned ticks, weight line (own scale).
+    const W = 320, H = 130, pad = 4, n = rows.length, slot = (W - pad * 2) / n;
+    const maxCal = Math.max(state.goals.cal, ...rows.map(r => Math.max(r.cal, r.burned || 0))) * 1.08 || 1;
+    const y = v => H - 14 - (v / maxCal) * (H - 24);
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+    svg += `<line x1="0" x2="${W}" y1="${y(state.goals.cal)}" y2="${y(state.goals.cal)}" stroke="#8b929c" stroke-dasharray="3 3" stroke-width="0.7"/>`;
+    rows.forEach((r, i) => {
+      const x = pad + i * slot, bw = Math.max(2, slot * 0.62), bx = x + (slot - bw) / 2;
+      if (r.cal) svg += `<rect x="${bx}" y="${y(r.cal)}" width="${bw}" height="${H - 14 - y(r.cal)}" rx="1.5" fill="#ff8a3d" opacity="${r.partial ? 0.5 : 0.9}"/>`;
+      if (r.burned) svg += `<rect x="${x + slot * 0.08}" y="${y(r.burned) - 1.2}" width="${slot * 0.84}" height="2.4" fill="#4cd07d" opacity="${r.partial ? 0.5 : 1}"/>`;
+    });
+    if (weights.length) {
+      const ws = weights.map(r => r.w), lo = Math.min(...ws), hi = Math.max(...ws), span = (hi - lo) || 1;
+      const wy = kg => 10 + (1 - (kg - lo) / span) * (H - 34);
+      const pts = rows.map((r, i) => r.w != null ? `${pad + i * slot + slot / 2},${wy(r.w)}` : null).filter(Boolean);
+      if (pts.length > 1) svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#4fb3ff" stroke-width="2" stroke-linejoin="round"/>`;
+      pts.forEach(p => { const [cx, cy] = p.split(','); svg += `<circle cx="${cx}" cy="${cy}" r="2.4" fill="#4fb3ff"/>`; });
+    }
+    const lbl = i => { const [, m, d] = rows[i].d.split('-'); return `${+m}/${+d}`; };
+    svg += `<text x="${pad}" y="${H - 2}" font-size="9" fill="#8b929c">${lbl(0)}</text><text x="${W - pad}" y="${H - 2}" font-size="9" fill="#8b929c" text-anchor="end">${lbl(n - 1)}</text>`;
+    svg += '</svg>';
+    $('trendChart').innerHTML = svg + `<div class="legend"><span><i style="background:#ff8a3d"></i>Eaten</span><span><i style="background:#4cd07d"></i>Burned</span><span><i style="background:#4fb3ff"></i>Weight</span><span><i style="background:none;border-top:1px dashed #8b929c;height:0;width:12px"></i>Goal</span></div>`;
+
+    // Table, newest first
+    let html = `<div class="trow head"><span>Day</span><span>Eaten</span><span>Burned</span><span>Net</span><span>Prot.</span><span>${state.units}</span></div>`;
+    for (const r of [...rows].reverse()) {
+      if (!r.logged && r.burned == null && r.w == null) continue;
+      const netV = r.logged && r.burned != null ? r.cal - r.burned : null;
+      html += `<div class="trow"><span>${prettyDay(r.d).replace(/^(\w{3}), /, '')}${r.partial ? ' *' : ''}</span>
+        <span style="color:var(--cal)">${r.logged ? fmt(r.cal) : '—'}</span>
+        <span style="color:var(--ok)">${r.burned != null ? fmt(r.burned) : '—'}</span>
+        <span>${netV != null ? signed(netV) : '—'}</span>
+        <span style="color:var(--pro)">${r.logged ? fmt(r.pro) : '—'}</span>
+        <span>${r.w != null ? fmtW(r.w) : '—'}</span>
+        ${r.ex.length ? `<span class="ex">🏃 ${esc(r.ex.map(e => `${e.name} ${e.min}m`).join(', '))}${r.steps ? ` · ${fmt(r.steps)} steps` : ''}</span>` : r.steps ? `<span class="ex">${fmt(r.steps)} steps</span>` : ''}</div>`;
+    }
+    $('trendTable').innerHTML = html + `<div class="hint" style="margin-top:6px">* Today is still in progress, so it's left out of the averages. Burned = total calories (resting + active) from Samsung Health.</div>`;
+
+    $('healthLine').textContent = hasHealth()
+      ? (state.healthSyncedAt ? `Samsung Health synced ${new Date(state.healthSyncedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Connect Samsung Health in ⚙ settings to see calories burned and exercise.')
+      : 'Calories burned and exercise come from Samsung Health in the Android app.';
+  }
+  $('trendsBtn').onclick = async () => {
+    $('trendsModal').classList.add('show');
+    renderTrends();
+    if (hasHealth()) { try { if (await syncHealth()) { renderTrends(); render(); } } catch (e) { /* show cached data */ } }
+  };
+  $('trendsClose').onclick = () => closeModals();
+  document.querySelectorAll('#rangeChips .chip').forEach(c => c.onclick = () => { trendDays = +c.dataset.n; renderTrends(); });
+  $('wSave').onclick = async () => {
+    const v = parseFloat($('wInput').value);
+    if (!(v > 0)) { $('wInput').focus(); return; }
+    const kg = Math.round(fromUnit(v) * 100) / 100;
+    state.weights[todayKey()] = kg; save();
+    $('wInput').value = ''; renderTrends();
+    toast('Weight saved');
+    if (hasHealth()) {
+      try {
+        const st = await health('status');
+        if (st.canWriteWeight) { await health('writeWeight', { kg }); toast('Weight saved to Samsung Health too'); }
+      } catch (e) { /* kept locally either way */ }
+    }
+  };
+
+  // Health data for the Ask feature.
+  function healthSection() {
+    const dates = [...new Set([...Object.keys(state.health), ...Object.keys(state.weights)])].sort();
+    if (!dates.length) return '';
+    const lines = [`date,active_kcal,total_kcal_burned,steps,exercise_minutes,exercises,weight_${state.units}`];
+    for (const d of dates) {
+      const h = state.health[d] || {}, w = weightFor(d);
+      const ex = (h.exercises || []).map(e => `${e.name} ${e.min}m`).join('; ').replace(/"/g, "'");
+      lines.push([d, h.activeKcal ?? '', h.totalKcal ?? '', h.steps ?? '', h.exerciseMin ?? '', `"${ex}"`, w == null ? '' : fmtW(w)].join(','));
+    }
+    return NL + NL + 'Daily activity and weight (from Samsung Health via Health Connect, plus weights typed into the app). total_kcal_burned includes resting calories; today is partial. Blank means no data, not zero. About 3500 calories of net balance is roughly one pound.' + NL + lines.join(NL);
+  }
+
   render(); renderCalc();
+  if (hasHealth()) syncHealth().then(ok => { if (ok) render(); }).catch(() => {});
   if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
