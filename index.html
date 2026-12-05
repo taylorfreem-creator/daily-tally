@@ -193,11 +193,11 @@
   const $ = id => document.getElementById(id);
 
   const defaults = {
-    goals: { cal: 2200, pro: 150 },
+    goals: { cal: 3000, pro: 150 },
     presets: [
-      { id: 'b', name: 'Breakfast', cal: 450, pro: 30 },
-      { id: 'l', name: 'Lunch', cal: 650, pro: 40 },
-      { id: 'd', name: 'Dinner', cal: 750, pro: 50 },
+      { id: 'b', name: 'Breakfast', cal: 460, pro: 64, calExpr: '160+40+260', proExpr: '30+9+25' },
+      { id: 'l', name: 'Lunch', cal: 390, pro: 38, calExpr: '110+180+100', proExpr: '18+20' },
+      { id: 'd', name: 'Dinner', cal: 820, pro: 80 },
       { id: 's', name: 'Snack', cal: 200, pro: 20 },
     ],
     days: {} // 'YYYY-MM-DD' -> [{id, name, cal, pro, t}]
@@ -207,6 +207,13 @@
   try { state = JSON.parse(localStorage.getItem(KEY)) || structuredClone(defaults); }
   catch { state = structuredClone(defaults); }
   state.goals ||= defaults.goals; state.presets ||= []; state.days ||= {};
+  if (state.goals.cal === 2200) state.goals.cal = 3000; // old placeholder goal
+  // If saved presets still have the original placeholder values, swap in the real meals.
+  const oldPlaceholders = { b: [450, 30], l: [650, 40], d: [750, 50] };
+  for (const p of state.presets) {
+    const old = oldPlaceholders[p.id];
+    if (old && p.cal === old[0] && p.pro === old[1]) Object.assign(p, defaults.presets.find(d => d.id === p.id));
+  }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
   // ---------- dates ----------
@@ -316,7 +323,7 @@
     editingId = id;
     const p = state.presets.find(x => x.id === id) || { name: '', cal: '', pro: '' };
     $('presetModalTitle').textContent = id ? 'Edit preset' : 'New preset';
-    $('pName').value = p.name; $('pCal').value = p.cal; $('pPro').value = p.pro;
+    $('pName').value = p.name; $('pCal').value = p.calExpr || p.cal; $('pPro').value = p.proExpr || p.pro;
     $('pDelete').style.display = id ? '' : 'none';
     $('presetModal').classList.add('show');
     if (!id) setTimeout(() => $('pName').focus(), 50);
@@ -325,10 +332,13 @@
   $('pCancel').onclick = closeModals;
   $('pSave').onclick = () => {
     const name = $('pName').value.trim();
-    const cal = evalExpr($('pCal').value) || 0, pro = evalExpr($('pPro').value) || 0;
+    const calExpr = $('pCal').value.replace(/\s/g, ''), proExpr = $('pPro').value.replace(/\s/g, '');
+    const cal = evalExpr(calExpr) || 0, pro = evalExpr(proExpr) || 0;
     if (!name) { $('pName').focus(); return; }
-    if (editingId) Object.assign(state.presets.find(x => x.id === editingId), { name, cal, pro });
-    else state.presets.push({ id: Date.now().toString(36), name, cal, pro });
+    // Keep the itemized sum (e.g. 160+40+260) so it can be tweaked later.
+    const data = { name, cal, pro, calExpr: /[+-]./.test(calExpr) ? calExpr : '', proExpr: /[+-]./.test(proExpr) ? proExpr : '' };
+    if (editingId) Object.assign(state.presets.find(x => x.id === editingId), data);
+    else state.presets.push({ id: Date.now().toString(36), ...data });
     save(); closeModals(); renderPresets();
   };
   $('pDelete').onclick = () => {
