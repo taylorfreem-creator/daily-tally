@@ -60,7 +60,7 @@
   .k.add { background: var(--ok); color: #0b1a10; font-weight: 700; font-size: 17px; }
 
   .log { background: var(--card); border-radius: 14px; overflow: hidden; }
-  .entry { display: flex; align-items: center; padding: 10px 12px; border-top: 1px solid var(--card2); gap: 10px; }
+  .entry { cursor: pointer; display: flex; align-items: center; padding: 10px 12px; border-top: 1px solid var(--card2); gap: 10px; }
   .entry:first-child { border-top: 0; }
   .entry .en { flex: 1; font-size: 14px; min-width: 0; }
   .entry .en .t { font-size: 11px; color: var(--muted); }
@@ -141,7 +141,7 @@
     </div>
   </div>
 
-  <div class="section-title"><span id="logTitle">Today's log</span><span id="logCount"></span></div>
+  <div class="section-title"><span><span id="logTitle">Today's log</span> <span style="opacity:.7">· tap to edit</span></span><span id="logCount"></span></div>
   <div class="log" id="log"></div>
 </div>
 
@@ -269,15 +269,16 @@
   function addFromCalc() {
     const cal = evalExpr(expr.cal) || 0, pro = evalExpr(expr.pro) || 0;
     if (!cal && !pro) { toast('Enter calories or protein first'); return; }
-    addEntry($('nameInput').value.trim() || 'Quick add', cal, pro);
+    const keep = x => /[+-]./.test(x) ? x.replace(/[+-]$/, '') : '';
+    addEntry($('nameInput').value.trim() || 'Quick add', cal, pro, keep(expr.cal), keep(expr.pro));
     expr.cal = expr.pro = ''; $('nameInput').value = ''; active = 'cal';
     renderCalc();
   }
 
   // ---------- entries ----------
-  function addEntry(name, cal, pro) {
+  function addEntry(name, cal, pro, calExpr = '', proExpr = '') {
     const list = state.days[viewDay] ||= [];
-    const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cal, pro, t: Date.now() };
+    const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, cal, pro, calExpr, proExpr, t: Date.now() };
     list.push(entry);
     save(); render();
     toast(`Added ${name}`, () => removeEntry(entry.id, true));
@@ -311,7 +312,7 @@
       b.addEventListener('pointerdown', () => { held = false; holdTimer = setTimeout(() => { held = true; navigator.vibrate?.(20); openPreset(p.id); }, 500); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, cancelHold));
       b.addEventListener('contextmenu', e => e.preventDefault());
-      b.onclick = () => { if (held) { held = false; return; } editMode ? openPreset(p.id) : addEntry(p.name, p.cal, p.pro); };
+      b.onclick = () => { if (held) { held = false; return; } editMode ? openPreset(p.id) : addEntry(p.name, p.cal, p.pro, p.calExpr, p.proExpr); };
       wrap.appendChild(b);
     }
     if (editMode) {
@@ -328,11 +329,23 @@
   function openPreset(id) {
     editingId = id;
     const p = state.presets.find(x => x.id === id) || { name: '', cal: '', pro: '' };
+    editingEntry = false;
     $('presetModalTitle').textContent = id ? 'Edit preset' : 'New preset';
     $('pName').value = p.name; $('pCal').value = p.calExpr || p.cal; $('pPro').value = p.proExpr || p.pro;
     $('pDelete').style.display = id ? '' : 'none';
     $('presetModal').classList.add('show');
     if (!id) setTimeout(() => $('pName').focus(), 50);
+  }
+  // Editing an item already in the day's log reuses the same form.
+  let editingEntry = false;
+  function openEntry(id) {
+    const e = (state.days[viewDay] || []).find(x => x.id === id);
+    if (!e) return;
+    editingId = id; editingEntry = true;
+    $('presetModalTitle').textContent = 'Edit log entry';
+    $('pName').value = e.name; $('pCal').value = e.calExpr || e.cal; $('pPro').value = e.proExpr || e.pro;
+    $('pDelete').style.display = '';
+    $('presetModal').classList.add('show');
   }
   const closeModals = () => document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('show'));
   $('pCancel').onclick = closeModals;
@@ -343,11 +356,13 @@
     if (!name) { $('pName').focus(); return; }
     // Keep the itemized sum (e.g. 160+40+260) so it can be tweaked later.
     const data = { name, cal, pro, calExpr: /[+-]./.test(calExpr) ? calExpr : '', proExpr: /[+-]./.test(proExpr) ? proExpr : '' };
+    if (editingEntry) { Object.assign((state.days[viewDay] || []).find(x => x.id === editingId), data); save(); closeModals(); render(); return; }
     if (editingId) Object.assign(state.presets.find(x => x.id === editingId), data);
     else state.presets.push({ id: Date.now().toString(36), ...data });
     save(); closeModals(); renderPresets();
   };
   $('pDelete').onclick = () => {
+    if (editingEntry) { closeModals(); removeEntry(editingId); return; }
     if (!confirm('Delete this preset?')) return;
     state.presets = state.presets.filter(x => x.id !== editingId);
     save(); closeModals(); renderPresets();
@@ -425,7 +440,8 @@
         <div class="ev"><span class="c">${fmt(e.cal)}</span> cal<br><span class="p">${fmt(e.pro)}</span>g</div>
         <button class="del" aria-label="Remove">✕</button>`;
       row.querySelector('.nm').textContent = e.name;
-      row.querySelector('.del').onclick = () => removeEntry(e.id);
+      row.querySelector('.del').onclick = ev => { ev.stopPropagation(); removeEntry(e.id); };
+      row.onclick = () => openEntry(e.id);
       log.appendChild(row);
     }
     renderPresets();
