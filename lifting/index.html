@@ -157,15 +157,16 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const STORE = 'liftLog.v1';
+  const STORE = 'liftLog.v2';
   const UNDO_STORE = 'liftLog.undo';
   // Same key name as Daily Tally, so a key saved there works here when both are on the same site.
   const API_KEY_STORE = 'dailyTally.apiKey';
   const MODEL = 'claude-opus-5-5';
 
-  // ---------- seed data: weeks 12–13 from Workout_Tracker_Week13 ----------
+  // ---------- seed data: weeks 12–13 from Workout_Tracker_Week13, weeks 30–31 from the Week 31 sheet ----------
   const S_ = (w, r) => ({ w, r });
   const T_ = (w, r) => ({ tw: w, tr: r, w: null, r: null });
+  const L_ = (w, r, tw = w) => ({ tw, tr: null, w, r }); // logged set, with its target
   const SEED = () => ({
     settings: { bar: 20, plates: [45, 35, 25, 10, 5, 2.5] },
     weeks: [
@@ -215,6 +216,54 @@
             { name: 'DB flyes', reps: '10-12', smith: false, rpe: 8, sets: [S_(25, 12), S_(25, 12), S_(25, 12)] },
           ] },
         } },
+      { n: 30, ended: true, source: 'Recovered from the "Last week" lines on the Week 31 sheet.',
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-11-30', bw: null, plan: '',
+            notes: 'RDL scaled down 25%, started from the floor, grip fresh. Seated row with 4 second lowering. Legs and core felt good; RDL done last so grip was fresh.', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 6, sets: [S_(145, 10), S_(155, 10), S_(165, 10)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 9, sets: [S_(90, 12), S_(90, 12), S_(90, 12)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 9, sets: [S_(160, 12), S_(160, 12), S_(170, 12)] },
+            { name: 'Seated cable row (bar)', reps: '15, 3s pause', smith: false, rpe: 7, sets: [S_(70, 15), S_(70, 15), S_(70, 15)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 8, sets: [S_(45, 12), S_(45, 12), S_(45, 12)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 9, sets: [S_(30, 12), S_(30, 12), S_(30, 12)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: 9, sets: [S_(35, 12), S_(35, 12), S_(40, 12)] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '2026-12-03', bw: null, plan: '',
+            notes: 'Deep warmup 115x10, better squat depth. Lifted right after a 70 minute run, 10 days since the last Day B. Working on depth, and finding the right foot position on the leg curl.', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: 7, sets: [S_(170, 10), S_(175, 10), S_(185, 12)] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(120, 12), S_(130, 12), S_(130, 12)] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: 9, sets: [S_(140, 12), S_(140, 12), S_(140, 12)] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: 10, sets: [S_(150, 12), S_(160, 12), S_(160, 12)] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: 10, sets: [S_(55, 12), S_(55, 12), S_(55, 12)] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: 10, sets: [S_(20, 15), S_(20, 15), S_(20, 15)] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: 10, sets: [S_(40, 12), S_(40, 12), S_(40, 12)] },
+          ] },
+        } },
+      { n: 31, ended: false,
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-12-06', bw: null,
+            plan: 'RDL: RPE 6 last week, so ramp back up in small steps to 165/175/185. Do it last so your grip is fresh, use chalk and straps, warm up 115x10 and 135x5, and aim for RPE 7 to 8 with clean reps. If any set hits RPE 9 or form slips, drop back to 145/155/165. Shoulder press: RPE 9 two weeks running, hold 90 across and aim for RPE 8. Leg ext: RPE 9, hold 160/160/170 and aim for RPE 8. Seated row: RPE 7 at the 70 lb cap, hold 70x15 with a 4 second lowering and now a 3 second pause at the chest. Incline DB: RPE 8, so try 45/45/50 and drop the last set back to 45 if the first two feel hard. Curl: RPE 9, hold 30 across. Tricep ext: RPE 9, hold 35/35/40. Compression socks on, and stop any set that gives sharp pain in the shin or calf.',
+            notes: 'RDL 115x10 warmup.', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 7, sets: [L_(165, 10), L_(175, 10), L_(185, 10)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [L_(90, 12), L_(90, 12), L_(90, 12)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 10, sets: [L_(160, 12), L_(160, 12), L_(170, 12)] },
+            { name: 'Seated cable row (bar)', reps: '15, 3s pause', smith: false, rpe: 7, sets: [L_(70, 15), L_(70, 15), L_(70, 15)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 9, sets: [L_(45, 12, 45), L_(45, 12, 45), L_(45, 12, 50)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 8, sets: [L_(30, 12), L_(30, 12), L_(30, 12)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: null, sets: [L_(35, 12), L_(35, 12), { tw: 40, tr: '10-12', w: 40, r: null }] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '', bw: null,
+            plan: 'Squat: RPE 7 with better depth, so ramp up in small steps to 190/200/210. Warm up 115x10 deep, and aim for RPE 8 or lower. If any set hits RPE 9 or depth slips, drop back to 170/175/185. Chest press: RPE 10 last time, hold 120/130/130 and aim for RPE 9. Leg curl: hold 140 across, and set the pad just above the heel and Achilles so it does not press on the calf. Lat pulldown: RPE 10 four weeks running, so use 150 across and aim for RPE 9. Tricep pushdown: hold 55 across and aim for RPE 9. Lateral raise: hold 20x15 and aim for RPE 9. DB flyes: hold 40 across and aim for RPE 9. If you lift right after a long run and the upper body feels heavy, that is fatigue, not lost strength. Stop any set that gives sharp pain in the shin or calf.',
+            notes: '', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: null, cue: '', sets: [T_(190, '8-10'), T_(200, '8-10'), T_(210, '8-10')] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: null, cue: '', sets: [T_(120, '8-12'), T_(130, '8-12'), T_(130, '8-12')] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(140, '10-12'), T_(140, '10-12'), T_(140, '10-12')] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: null, cue: '', sets: [T_(150, '8-12'), T_(150, '8-12'), T_(150, '8-12')] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(55, '10-12'), T_(55, '10-12'), T_(55, '10-12')] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: null, cue: '', sets: [T_(20, '12-15'), T_(20, '12-15'), T_(20, '12-15')] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(40, '10-12'), T_(40, '10-12'), T_(40, '10-12')] },
+          ] },
+        } },
     ],
   });
 
@@ -222,11 +271,7 @@
   let S;
   function load() {
     try { S = JSON.parse(localStorage.getItem(STORE)); } catch { S = null; }
-    if (!S || !Array.isArray(S.weeks)) {
-      S = SEED();
-      S.weeks.push(weekFrom(S.weeks[S.weeks.length - 1], 31,
-        'Targets copied from Week 13, the latest week on file. Import weeks 14–30 (Settings → Import) and these refresh.'));
-    }
+    if (!S || !Array.isArray(S.weeks)) S = SEED();
   }
   const save = () => localStorage.setItem(STORE, JSON.stringify(S));
   const current = () => S.weeks[S.weeks.length - 1];
@@ -289,10 +334,12 @@
   function renderWeek() {
     const wk = current(), D = wk.days[day];
     const v = $('view-week');
-    const lastN = ended().at(-1)?.n;
-    const gap = lastN != null && wk.n - lastN > 1;
+    const have = new Set(S.weeks.map(w => w.n));
+    const lo = Math.min(...have), missing = [];
+    for (let k = lo; k < wk.n; k++) if (!have.has(k)) missing.push(k);
+    const gap = missing.length ? (missing.length === 1 ? `Week ${missing[0]} is` : `Weeks ${missing[0]}–${missing.at(-1)} are`) : '';
     v.innerHTML = `
-      ${gap ? `<div class="banner">History has weeks up to ${lastN}. Weeks ${lastN + 1}–${wk.n - 1} are missing. Add them in <b>Settings → Import history</b> so trends and Claude's calibration use your latest numbers.</div>` : ''}
+      ${gap ? `<div class="banner">${gap} missing from history. Add them in <b>Settings → Import history</b> for fuller trends.</div>` : ''}
       <div class="seg">
         ${['A', 'B'].map(d => `<button data-day="${d}" class="${d === day ? 'on' : ''}">Day ${d}<small>${esc(wk.days[d].focus)}</small></button>`).join('')}
       </div>
@@ -635,15 +682,17 @@ Write the day "plan" paragraph in the same voice as the past "Plan going in" not
     lo = Math.floor((lo - step * 0.3) / step) * step; hi = Math.ceil((hi + step * 0.3) / step) * step;
     if (lo < 0) lo = 0;
     const n = pts.length;
-    const x = i => n === 1 ? m.l + (W - m.l - m.r) / 2 : m.l + i * (W - m.l - m.r) / (n - 1);
+    // x follows the week number, so gaps in history show as gaps.
+    const w0 = pts[0].week, w1 = pts.at(-1).week;
+    const x = i => w1 === w0 ? m.l + (W - m.l - m.r) / 2 : m.l + (pts[i].week - w0) * (W - m.l - m.r) / (w1 - w0);
     const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
     let g = '';
     for (let v = lo; v <= hi + 1e-9; v += step) {
       g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2c2c2c" stroke-width="1"/>
             <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#9c9c9c">${v}</text>`;
     }
-    const every = Math.ceil(n / 7);
-    pts.forEach((p, i) => { if (i % every === 0 || i === n - 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#9c9c9c">wk ${p.week}</text>`; });
+    let lastLbl = -1e9;
+    pts.forEach((p, i) => { if (x(i) - lastLbl >= 44) { g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#9c9c9c">wk ${p.week}</text>`; lastLbl = x(i); } });
     for (const s of series) {
       const seg = pts.map((p, i) => p[s.key] == null ? null : [x(i), y(p[s.key])]).filter(Boolean);
       if (seg.length > 1) g += `<polyline points="${seg.map(q => q.join(',')).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -809,7 +858,7 @@ Rules:
       catch { toast("That file isn't a Lift Log backup"); }
     };
     $('reset').onclick = () => {
-      if (!confirm('Erase everything and go back to the starting data (weeks 12–13)?')) return;
+      if (!confirm('Erase everything and go back to the starting data (weeks 12, 13, 30 and 31)?')) return;
       snapshot(); localStorage.removeItem(STORE); load(); save(); render(); toast('Reset');
     };
     $('impGo').onclick = importWithClaude;

@@ -9,4 +9,4 @@ Phone web app for a two-day (Day A / Day B) lifting program.
 - **Import history:** paste copied spreadsheet text or chat messages; Claude converts them into weeks.
 
 Data lives in the browser's localStorage on the device. Use Settings → Export JSON for backups.
-Starting data: weeks 12–13 from `Workout_Tracker_Week13`, with week 31 open.
+Starting data: weeks 12–13 from `Workout_Tracker_Week13`, week 30 from the Week 31 sheet's "Last week" lines, and week 31 open (Day A logged, Day B planned).
