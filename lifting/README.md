@@ -10,3 +10,7 @@ Phone web app for a two-day (Day A / Day B) lifting program.
 
 Data lives in the browser's localStorage on the device. Use Settings → Export JSON for backups.
 Starting data: weeks 12–13 from `Workout_Tracker_Week13`, week 30 from the Week 31 sheet's "Last week" lines, and week 31 open (Day A logged, Day B planned).
+
+## Android app
+
+`lifting/android/` wraps the page in a WebView, like Daily Tally's app. The **Build Lift Log APK** workflow builds it on every push to `main` that touches `lifting/`, signs it with the same key as Daily Tally, and posts `LiftLog.apk` to the `lift-log` release. Its data is separate from the browser version: use Export / Restore JSON to move it.
