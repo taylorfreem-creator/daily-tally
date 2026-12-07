@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121417">
+<title>Lift Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #121417; --card: #1c1f24; --card2: #252930; --text: #eef0f3; --muted: #8b929c; --line: #30353d;
+    --accent: #4fb3ff; --ok: #4cd07d; --danger: #ff5c5c; --warn: #ffb547;
+    --surface-1: #191919; --series-1: #338ced; --series-2: #e76624;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom)); }
+  .app { max-width: 520px; margin: 0 auto; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; }
+  header .sub { font-size: 13px; color: var(--muted); }
+  .btn { background: var(--card2); color: var(--text); border: 0; border-radius: 10px; padding: 9px 12px; font-size: 14px; cursor: pointer; font: inherit; }
+  .btn.primary { background: var(--accent); color: #06121c; font-weight: 700; }
+  .btn.danger { background: transparent; color: var(--danger); border: 1px solid #5a2a2a; }
+  .btn.small { padding: 6px 9px; font-size: 13px; }
+  .btn:disabled { opacity: .5; }
+  .linkbtn { background: none; border: 0; color: var(--accent); font-size: 13px; cursor: pointer; padding: 4px; font: inherit; font-size: 13px; }
+  .card { background: var(--card); border-radius: 14px; padding: 12px; }
+  .muted { color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .banner { background: #2b2414; border: 1px solid #5a4620; color: #f3dcaa; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.4; }
+  [hidden] { display: none !important; }
+
+  /* tabs */
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #0d0f12; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
+  nav.tabs button { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; padding: 6px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button span { font-size: 18px; }
+  nav.tabs button.on { color: var(--accent); }
+
+  /* day switch */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { background: none; border: 0; color: var(--muted); border-radius: 9px; padding: 9px; font: inherit; font-weight: 600; cursor: pointer; }
+  .seg button.on { background: var(--card2); color: var(--text); }
+  .seg button small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+
+  .dayhead { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dayhead label, .exedit label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 3px; }
+  input, textarea, select { background: var(--card2); border: 1px solid transparent; border-radius: 9px; color: var(--text); font: inherit; font-size: 16px; padding: 8px 9px; width: 100%; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; line-height: 1.4; }
+  .plan { font-size: 13px; line-height: 1.45; background: #16202b; border-left: 3px solid var(--accent); border-radius: 8px; padding: 9px 10px; white-space: pre-wrap; }
+  .plan b { color: var(--accent); font-weight: 600; }
+
+  /* exercise card */
+  .ex { background: var(--card); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .ex .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ex .name { font-weight: 650; font-size: 15px; }
+  .ex .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; background: #2a2340; color: #b9a8ff; border-radius: 5px; padding: 2px 5px; margin-left: 6px; vertical-align: 2px; }
+  .cue { font-size: 12.5px; color: #cfd6df; background: var(--card2); border-radius: 8px; padding: 7px 9px; line-height: 1.4; }
+  .sets { display: flex; flex-direction: column; gap: 6px; }
+  .set { display: grid; grid-template-columns: 26px 1fr 14px 1fr 40px; gap: 6px; align-items: center; }
+  .set .n { font-size: 12px; color: var(--muted); text-align: center; }
+  .set .x { color: var(--muted); text-align: center; font-size: 13px; }
+  .set input { text-align: center; padding: 8px 4px; font-variant-numeric: tabular-nums; }
+  .set input::placeholder { color: #5f6670; }
+  .set .done { height: 36px; border-radius: 9px; border: 0; background: var(--card2); color: var(--muted); font-size: 16px; cursor: pointer; }
+  .set .done.on { background: #173523; color: var(--ok); }
+  .plates { grid-column: 2 / 6; font-size: 12px; color: #b9a8ff; margin-top: -2px; font-variant-numeric: tabular-nums; }
+  .exfoot { display: flex; align-items: center; gap: 8px; }
+  .exfoot .rpe { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .exfoot .rpe input { width: 64px; text-align: center; padding: 6px; }
+  .exfoot .spacer { flex: 1; }
+  .exedit { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .exedit .row { display: flex; gap: 8px; align-items: center; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .chk input { width: 20px; height: 20px; }
+
+  .endweek { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; }
+
+  /* modal */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet { background: var(--bg); width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+  .sheet h2 { font-size: 17px; margin: 0; }
+  .sheet h3 { font-size: 14px; margin: 6px 0 0; color: var(--accent); }
+  .prose { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* trends */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--card); border-radius: 12px; padding: 10px; }
+  .stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .d { font-size: 12px; color: var(--muted); }
+  .chartbox { background: var(--surface-1); border-radius: 14px; padding: 12px 10px 8px; position: relative; }
+  .chartbox .title { font-size: 14px; font-weight: 600; margin: 0 2px 2px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: #c9c9c9; margin: 2px 2px 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; margin-right: 5px; }
+  svg.chart { width: 100%; display: block; touch-action: pan-y; }
+  .tip { position: absolute; pointer-events: none; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 8px; padding: 6px 8px; font-size: 12px; line-height: 1.45; color: #efefef; white-space: nowrap; transform: translateX(-50%); }
+  .tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.num { font-variant-numeric: tabular-nums; }
+
+  /* history */
+  details.week { background: var(--card); border-radius: 14px; padding: 10px 12px; }
+  details.week summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+  details.week summary::-webkit-details-marker { display: none; }
+  .hday { margin-top: 10px; font-size: 13px; }
+  .hday .hl { font-weight: 600; margin-bottom: 4px; }
+  .hday ul { margin: 4px 0; padding-left: 18px; }
+  .hday li { margin: 2px 0; }
+  .review { margin-top: 8px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; background: #16202b; border-radius: 8px; padding: 8px 10px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2e333b; color: var(--text); padding: 10px 14px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: 90vw; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1 id="title">Lift Log</h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+  </header>
+
+  <!-- THIS WEEK -->
+  <section id="view-week" class="stack"></section>
+  <!-- TRENDS -->
+  <section id="view-trends" class="stack" hidden></section>
+  <!-- HISTORY -->
+  <section id="view-history" class="stack" hidden></section>
+  <!-- SETTINGS -->
+  <section id="view-settings" class="stack" hidden></section>
+</div>
+
+<nav class="tabs">
+  <button data-tab="week" class="on"><span>🏋️</span>This week</button>
+  <button data-tab="trends"><span>📈</span>Trends</button>
+  <button data-tab="history"><span>🗂️</span>History</button>
+  <button data-tab="settings"><span>⚙️</span>Settings</button>
+</nav>
+
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const STORE = 'liftLog.v2';
+  const UNDO_STORE = 'liftLog.undo';
+  // Same key name as Daily Tally, so a key saved there works here when both are on the same site.
+  const API_KEY_STORE = 'dailyTally.apiKey';
+  const MODEL = 'claude-opus-5-5';
+
+  // ---------- seed data: weeks 12–13 from Workout_Tracker_Week13, weeks 30–31 from the Week 31 sheet ----------
+  const S_ = (w, r) => ({ w, r });
+  const T_ = (w, r) => ({ tw: w, tr: r, w: null, r: null });
+  const L_ = (w, r, tw = w) => ({ tw, tr: null, w, r }); // logged set, with its target
+  const SEED = () => ({
+    settings: { bar: 25, plates: [45, 35, 25, 10, 5, 2.5] },
+    weeks: [
+      { n: 12, ended: true, source: 'Recovered from the "Last week" lines on the Week 13 sheet; reps not logged were left blank.',
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-07-21', bw: null, notes: 'Grip felt better on RDL.', plan: '', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 8, sets: [S_(145, 10), S_(155, 10), S_(165, 11)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(60, 12), S_(60, 12), S_(60, 12)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 10, sets: [S_(110, null), S_(120, null), S_(120, null)] },
+            { name: 'Cable row (dual pulley, low)', reps: '8-12', smith: false, rpe: 10, sets: [S_(45, 12), S_(45, 12), S_(45, 12)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 10, sets: [S_(35, null), S_(40, null), S_(40, null)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 10, sets: [S_(25, 12), S_(25, 12), S_(25, 9)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: 9, sets: [S_(15, null), S_(20, null), S_(20, null)] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '2026-07-27', bw: null, notes: 'Bodyweight squat on set 3! Chest press 100 hit clean.', plan: '', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: 7, sets: [S_(150, 10), S_(160, 10), S_(170, 10)] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(90, null), S_(90, null), S_(100, null)] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: 9, sets: [S_(110, null), S_(120, null), S_(120, null)] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: 9, sets: [S_(120, null), S_(130, null), S_(130, null)] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: 10, sets: [S_(20, 15), S_(20, 15), S_(20, 15)] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: 10, sets: [S_(50, null), S_(50, null), S_(50, null)] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: 9, sets: [S_(25, 10), S_(25, 10), S_(25, 10)] },
+          ] },
+        } },
+      { n: 13, ended: true,
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-07-29', bw: 171,
+            plan: 'RDL: RPE8 last week means ready — pushing to 150/160/170. Shoulder press: test 70 on set 3, only 10lb increments available. Leg ext maxed, pushing to 130 on set 3. Incline DB: commit to 40 across sets 1-2, test 45 on set 3. Curl: hold at 25, aim for fully clean 12s. Tricep ext: commit to 20 across all sets. Day A now on Wednesdays instead of Tuesdays to avoid stacking with the hard progression run.',
+            notes: 'RDL: warm up set with 45s to nail form. Grip tough again on last set. Shoulders heavy on set 1, realized on set 3 I started at 80 not 60. Kept press at 40.', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 10, sets: [S_(150, 10), S_(160, 10), S_(170, 10)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(80, 12), S_(80, 12), S_(70, 8)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 10, sets: [S_(120, 11), S_(120, 12), S_(130, 12)] },
+            { name: 'Cable row (dual pulley, low)', reps: '8-12', smith: false, rpe: null, skipped: true, sets: [S_(null, null), S_(null, null), S_(null, null)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 10, sets: [S_(40, 12), S_(40, 12), S_(40, 12)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 10, sets: [S_(25, 12), S_(25, 12), S_(25, 12)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: 9, sets: [S_(20, 12), S_(20, 12), S_(20, 12)] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '2026-08-02', bw: null,
+            plan: 'Squat: RPE7 with full reps means real room — big push to 160/170/180. Chest press: commit to 100 across all 3 sets. Leg curl and lat pulldown both push up given clean RPE9. Lateral raise: hold at 20 per notes until it hits RPE5 (easy) — not there yet. Tricep pushdown: hold at 50. DB flyes: hold at 25, build toward clean 12s.',
+            notes: 'Make up rows? Squats felt great. Had to do leg curls after squat, which made it tougher. Kept lat pulldowns at 130, second set was tough — could tell 140 would be too much.', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: 8, sets: [S_(160, 10), S_(170, 10), S_(180, 11)] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(100, 12), S_(100, 12), S_(100, 12)] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: 10, sets: [S_(120, 12), S_(120, 12), S_(130, 10)] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: 10, sets: [S_(130, 12), S_(130, 12), S_(130, 12)] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: 10, sets: [S_(20, 15), S_(20, 15), S_(20, 12)] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: 10, sets: [S_(50, 12), S_(50, 12), S_(50, 12)] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: 8, sets: [S_(25, 12), S_(25, 12), S_(25, 12)] },
+          ] },
+        } },
+      { n: 30, ended: true, source: 'Recovered from the "Last week" lines on the Week 31 sheet.',
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-11-30', bw: null, plan: '',
+            notes: 'RDL scaled down 25%, started from the floor, grip fresh. Seated row with 4 second lowering. Legs and core felt good; RDL done last so grip was fresh.', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 6, sets: [S_(145, 10), S_(155, 10), S_(165, 10)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 9, sets: [S_(90, 12), S_(90, 12), S_(90, 12)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 9, sets: [S_(160, 12), S_(160, 12), S_(170, 12)] },
+            { name: 'Seated cable row (bar)', reps: '15, 3s pause', smith: false, rpe: 7, sets: [S_(70, 15), S_(70, 15), S_(70, 15)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 8, sets: [S_(45, 12), S_(45, 12), S_(45, 12)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 9, sets: [S_(30, 12), S_(30, 12), S_(30, 12)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: 9, sets: [S_(35, 12), S_(35, 12), S_(40, 12)] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '2026-12-03', bw: null, plan: '',
+            notes: 'Deep warmup 115x10, better squat depth. Lifted right after a 70 minute run, 10 days since the last Day B. Working on depth, and finding the right foot position on the leg curl.', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: 7, sets: [S_(170, 10), S_(175, 10), S_(185, 12)] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [S_(120, 12), S_(130, 12), S_(130, 12)] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: 9, sets: [S_(140, 12), S_(140, 12), S_(140, 12)] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: 10, sets: [S_(150, 12), S_(160, 12), S_(160, 12)] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: 10, sets: [S_(55, 12), S_(55, 12), S_(55, 12)] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: 10, sets: [S_(20, 15), S_(20, 15), S_(20, 15)] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: 10, sets: [S_(40, 12), S_(40, 12), S_(40, 12)] },
+          ] },
+        } },
+      { n: 31, ended: false,
+        days: {
+          A: { focus: 'Hinge · Vertical push · Horizontal pull', date: '2026-12-06', bw: null,
+            plan: 'RDL: RPE 6 last week, so ramp back up in small steps to 165/175/185. Do it last so your grip is fresh, use chalk and straps, warm up 115x10 and 135x5, and aim for RPE 7 to 8 with clean reps. If any set hits RPE 9 or form slips, drop back to 145/155/165. Shoulder press: RPE 9 two weeks running, hold 90 across and aim for RPE 8. Leg ext: RPE 9, hold 160/160/170 and aim for RPE 8. Seated row: RPE 7 at the 70 lb cap, hold 70x15 with a 4 second lowering and now a 3 second pause at the chest. Incline DB: RPE 8, so try 45/45/50 and drop the last set back to 45 if the first two feel hard. Curl: RPE 9, hold 30 across. Tricep ext: RPE 9, hold 35/35/40. Compression socks on, and stop any set that gives sharp pain in the shin or calf.',
+            notes: 'RDL 115x10 warmup.', ex: [
+            { name: 'Smith machine RDL', reps: '8-10', smith: true, rpe: 7, sets: [L_(165, 10), L_(175, 10), L_(185, 10)] },
+            { name: 'Shoulder press (machine)', reps: '8-12', smith: false, rpe: 10, sets: [L_(90, 12), L_(90, 12), L_(90, 12)] },
+            { name: 'Leg extension (machine)', reps: '10-12', smith: false, rpe: 10, sets: [L_(160, 12), L_(160, 12), L_(170, 12)] },
+            { name: 'Seated cable row (bar)', reps: '15, 3s pause', smith: false, rpe: 7, sets: [L_(70, 15), L_(70, 15), L_(70, 15)] },
+            { name: 'Incline DB press (~30°)', reps: '10-12', smith: false, rpe: 9, sets: [L_(45, 12, 45), L_(45, 12, 45), L_(45, 12, 50)] },
+            { name: 'DB biceps curl', reps: '10-12', smith: false, rpe: 8, sets: [L_(30, 12), L_(30, 12), L_(30, 12)] },
+            { name: 'DB overhead tricep extension', reps: '10-12', smith: false, rpe: null, sets: [L_(35, 12), L_(35, 12), { tw: 40, tr: '10-12', w: 40, r: null }] },
+          ] },
+          B: { focus: 'Squat · Horizontal push · Vertical pull', date: '', bw: null,
+            plan: 'Squat: RPE 7 with better depth, so ramp up in small steps to 190/200/210. Warm up 115x10 deep, and aim for RPE 8 or lower. If any set hits RPE 9 or depth slips, drop back to 170/175/185. Chest press: RPE 10 last time, hold 120/130/130 and aim for RPE 9. Leg curl: hold 140 across, and set the pad just above the heel and Achilles so it does not press on the calf. Lat pulldown: RPE 10 four weeks running, so use 150 across and aim for RPE 9. Tricep pushdown: hold 55 across and aim for RPE 9. Lateral raise: hold 20x15 and aim for RPE 9. DB flyes: hold 40 across and aim for RPE 9. If you lift right after a long run and the upper body feels heavy, that is fatigue, not lost strength. Stop any set that gives sharp pain in the shin or calf.',
+            notes: '', ex: [
+            { name: 'Smith machine squat', reps: '8-10', smith: true, rpe: null, cue: '', sets: [T_(190, '8-10'), T_(200, '8-10'), T_(210, '8-10')] },
+            { name: 'Chest press (machine)', reps: '8-12', smith: false, rpe: null, cue: '', sets: [T_(120, '8-12'), T_(130, '8-12'), T_(130, '8-12')] },
+            { name: 'Leg curl (machine)', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(140, '10-12'), T_(140, '10-12'), T_(140, '10-12')] },
+            { name: 'Lat pulldown', reps: '8-12', smith: false, rpe: null, cue: '', sets: [T_(150, '8-12'), T_(150, '8-12'), T_(150, '8-12')] },
+            { name: 'Cable triceps pushdown', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(55, '10-12'), T_(55, '10-12'), T_(55, '10-12')] },
+            { name: 'DB lateral raise', reps: '12-15', smith: false, rpe: null, cue: '', sets: [T_(20, '12-15'), T_(20, '12-15'), T_(20, '12-15')] },
+            { name: 'DB flyes', reps: '10-12', smith: false, rpe: null, cue: '', sets: [T_(40, '10-12'), T_(40, '10-12'), T_(40, '10-12')] },
+          ] },
+        } },
+    ],
+  });
+
+  // ---------- state ----------
+  let S;
+  function load() {
+    try { S = JSON.parse(localStorage.getItem(STORE)); } catch { S = null; }
+    if (!S || !Array.isArray(S.weeks)) S = SEED();
+    // Early copies defaulted to a 20 lb bar; the bar is 25 lb.
+    if (!S.settings.barFixed) { if (S.settings.bar === 20) S.settings.bar = 25; S.settings.barFixed = true; }
+  }
+  const save = () => localStorage.setItem(STORE, JSON.stringify(S));
+  const current = () => S.weeks[S.weeks.length - 1];
+  const ended = () => S.weeks.filter(w => w.ended);
+  const hasLogged = wk => ['A', 'B'].some(d => wk.days[d]?.ex.some(e => e.sets.some(s => s.w != null || s.r != null)));
+
+  // New week whose targets are the previous week's actuals (used when there's no Claude review).
+  function weekFrom(prev, n, planNote) {
+    const days = {};
+    for (const d of ['A', 'B']) {
+      const p = prev.days[d];
+      days[d] = { focus: p.focus, date: '', bw: null, notes: '', plan: planNote || '', ex: p.ex.map(e => ({
+        name: e.name, reps: e.reps, smith: !!e.smith, rpe: null, cue: '',
+        sets: (e.sets.length ? e.sets : [{}, {}, {}]).map(s => T_(s.w ?? s.tw ?? null, e.reps)),
+      })) };
+    }
+    return { n, ended: false, days };
+  }
+
+  // ---------- plate math ----------
+  function plateText(total) {
+    if (total == null || total === '' || isNaN(total)) return '';
+    const bar = Number(S.settings.bar) || 0;
+    let per = (Number(total) - bar) / 2;
+    if (per < 0) return `less than the ${bar} lb bar`;
+    if (per === 0) return 'bar only';
+    const out = [];
+    for (const p of [...S.settings.plates].sort((a, b) => b - a)) {
+      while (per >= p - 1e-9) { out.push(p); per -= p; }
+    }
+    let t = 'per side: ' + out.join(' + ');
+    if (per > 0.01) t += ` (+${+per.toFixed(2)} lb you can't load)`;
+    return t;
+  }
+
+  // ---------- tabs ----------
+  let tab = 'week', day = 'A';
+  document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll('nav.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    for (const v of ['week', 'trends', 'history', 'settings']) $('view-' + v).hidden = v !== tab;
+    render(); scrollTo(0, 0);
+  });
+  function render() {
+    const wk = current();
+    $('subtitle').textContent = `Week ${wk.n}`;
+    if (tab === 'week') renderWeek();
+    if (tab === 'trends') renderTrends();
+    if (tab === 'history') renderHistory();
+    if (tab === 'settings') renderSettings();
+  }
+
+  function toast(msg) {
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+  }
+
+  // ---------- THIS WEEK ----------
+  const editing = new Set();
+  function renderWeek() {
+    const wk = current(), D = wk.days[day];
+    const v = $('view-week');
+    const have = new Set(S.weeks.map(w => w.n));
+    const lo = Math.min(...have), missing = [];
+    for (let k = lo; k < wk.n; k++) if (!have.has(k)) missing.push(k);
+    const gap = missing.length ? (missing.length === 1 ? `Week ${missing[0]} is` : `Weeks ${missing[0]}–${missing.at(-1)} are`) : '';
+    v.innerHTML = `
+      ${gap ? `<div class="banner">${gap} missing from history. Add them in <b>Settings → Import history</b> for fuller trends.</div>` : ''}
+      <div class="seg">
+        ${['A', 'B'].map(d => `<button data-day="${d}" class="${d === day ? 'on' : ''}">Day ${d}<small>${esc(wk.days[d].focus)}</small></button>`).join('')}
+      </div>
+      ${D.plan ? `<div class="plan"><b>Plan for this session</b>\n${esc(D.plan)}</div>` : ''}
+      <div class="card dayhead">
+        <div><label>Date</label><input type="date" data-f="date" value="${esc(D.date)}"></div>
+        <div><label>Bodyweight (lb)</label><input type="number" inputmode="decimal" data-f="bw" value="${D.bw ?? ''}" placeholder="—"></div>
+      </div>
+      <div id="exlist" class="stack">${D.ex.map((e, i) => exHTML(e, i)).join('')}</div>
+      <button class="btn" id="addEx">＋ Add exercise</button>
+      <div class="card">
+        <label class="hint" style="display:block;margin-bottom:6px">SESSION NOTES</label>
+        <textarea data-f="notes" placeholder="How it felt, swaps, pain, sleep, anything Claude should know">${esc(D.notes)}</textarea>
+      </div>
+      <button class="btn primary endweek" id="endWeek">End week ${wk.n} → review & plan week ${wk.n + 1}</button>
+      <div class="hint" style="text-align:center">Claude reviews both sessions, writes notes on each, and sets next week's weights.</div>
+    `;
+    v.querySelectorAll('.seg button').forEach(b => b.onclick = () => { day = b.dataset.day; renderWeek(); });
+    v.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => {
+      const f = inp.dataset.f; D[f] = f === 'bw' ? num(inp.value) : inp.value; save();
+    });
+    $('addEx').onclick = () => {
+      D.ex.push({ name: 'New exercise', reps: '8-12', smith: false, rpe: null, cue: '', sets: [T_(null, '8-12'), T_(null, '8-12'), T_(null, '8-12')] });
+      editing.add(D.ex.length - 1); save(); renderWeek();
+      const ins = v.querySelectorAll('.exedit input[data-k="name"]'); ins[ins.length - 1]?.select();
+    };
+    $('endWeek').onclick = endWeek;
+    bindExercises(D);
+  }
+  const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+
+  function exHTML(e, i) {
+    const ed = editing.has(i);
+    return `<div class="ex" data-i="${i}">
+      <div class="top">
+        <div>
+          <div class="name">${esc(e.name)}${e.smith ? '<span class="tag">Smith</span>' : ''}</div>
+          <div class="meta">${esc(e.reps)} reps · ${e.sets.length} sets${targetsSummary(e)}</div>
+        </div>
+        <button class="linkbtn" data-act="edit">${ed ? 'Done' : 'Edit'}</button>
+      </div>
+      ${e.cue ? `<div class="cue">${esc(e.cue)}</div>` : ''}
+      <div class="sets">${e.sets.map((s, j) => setHTML(e, s, j)).join('')}</div>
+      <div class="exfoot">
+        <div class="rpe">RPE <input type="number" inputmode="decimal" min="1" max="10" step="0.5" data-act="rpe" value="${e.rpe ?? ''}" placeholder="—"></div>
+        <div class="spacer"></div>
+        <button class="btn small" data-act="delset" ${e.sets.length ? '' : 'disabled'}>− set</button>
+        <button class="btn small" data-act="addset">＋ set</button>
+      </div>
+      ${ed ? `<div class="exedit">
+        <div><label>Name</label><input data-k="name" value="${esc(e.name)}"></div>
+        <div class="row">
+          <div style="flex:1"><label>Rep range</label><input data-k="reps" value="${esc(e.reps)}"></div>
+          <label class="chk" style="margin-top:16px"><input type="checkbox" data-k="smith" ${e.smith ? 'checked' : ''}> Smith machine</label>
+        </div>
+        <div class="row">
+          <button class="btn small" data-act="up" ${i ? '' : 'disabled'}>↑ Move up</button>
+          <button class="btn small" data-act="down">↓ Move down</button>
+          <div class="spacer" style="flex:1"></div>
+          <button class="btn small danger" data-act="del">Remove</button>
+        </div>
+      </div>` : ''}
+    </div>`;
+  }
+  function targetsSummary(e) {
+    const t = e.sets.map(s => s.tw).filter(x => x != null);
+    return t.length ? ` · target ${t.join('/')}` : '';
+  }
+  function setHTML(e, s, j) {
+    const done = s.w != null && s.r != null;
+    const shown = s.w ?? s.tw;
+    return `<div class="set" data-j="${j}">
+      <div class="n">${j + 1}</div>
+      <input type="number" inputmode="decimal" step="any" data-s="w" value="${s.w ?? ''}" placeholder="${s.tw ?? 'lb'}" aria-label="Set ${j + 1} weight">
+      <div class="x">×</div>
+      <input type="number" inputmode="numeric" data-s="r" value="${s.r ?? ''}" placeholder="${esc(s.tr ?? e.reps ?? 'reps')}" aria-label="Set ${j + 1} reps">
+      <button class="done ${done ? 'on' : ''}" data-act="fill" aria-label="Log set ${j + 1} as planned">✓</button>
+      ${e.smith ? `<div class="plates">${esc(plateText(shown))}</div>` : ''}
+    </div>`;
+  }
+  const topOfRange = r => { const m = String(r ?? '').match(/(\d+)\s*$/); return m ? +m[1] : null; };
+
+  // The first logged set of a session stamps today's date, unless one was entered.
+  function stampDate(D) {
+    if (D.date) return;
+    const t = new Date(); D.date = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const inp = $('view-week').querySelector('[data-f="date"]'); if (inp) inp.value = D.date;
+  }
+  function bindExercises(D) {
+    $('exlist').querySelectorAll('.ex').forEach(card => {
+      const i = +card.dataset.i, e = D.ex[i];
+      card.querySelectorAll('.set').forEach(row => {
+        const j = +row.dataset.j, s = e.sets[j];
+        row.querySelectorAll('input[data-s]').forEach(inp => inp.oninput = () => {
+          s[inp.dataset.s] = num(inp.value); if (s[inp.dataset.s] != null) stampDate(D); save();
+          row.querySelector('.done').classList.toggle('on', s.w != null && s.r != null);
+          const pl = row.querySelector('.plates'); if (pl) pl.textContent = plateText(s.w ?? s.tw);
+        });
+        row.querySelector('[data-act="fill"]').onclick = () => {
+          if (s.w != null && s.r != null) { s.w = null; s.r = null; }
+          else { if (s.w == null) s.w = s.tw; if (s.r == null) s.r = topOfRange(s.tr ?? e.reps); stampDate(D); }
+          save(); renderWeek();
+        };
+      });
+      card.querySelector('[data-act="rpe"]').oninput = ev => { e.rpe = num(ev.target.value); save(); };
+      card.querySelector('[data-act="addset"]').onclick = () => {
+        const last = e.sets.at(-1) || {};
+        e.sets.push(T_(last.w ?? last.tw ?? null, last.tr ?? e.reps)); save(); renderWeek();
+      };
+      card.querySelector('[data-act="delset"]').onclick = () => { e.sets.pop(); save(); renderWeek(); };
+      card.querySelector('[data-act="edit"]').onclick = () => { editing.has(i) ? editing.delete(i) : editing.add(i); renderWeek(); };
+      card.querySelectorAll('.exedit [data-k]').forEach(inp => inp.onchange = () => {
+        const k = inp.dataset.k;
+        e[k] = k === 'smith' ? inp.checked : inp.value.trim();
+        save(); renderWeek();
+      });
+      const mv = d => { const k = i + d; if (k < 0 || k >= D.ex.length) return; [D.ex[i], D.ex[k]] = [D.ex[k], D.ex[i]]; editing.clear(); editing.add(k); save(); renderWeek(); };
+      card.querySelector('[data-act="up"]')?.addEventListener('click', () => mv(-1));
+      card.querySelector('[data-act="down"]')?.addEventListener('click', () => mv(1));
+      card.querySelector('[data-act="del"]')?.addEventListener('click', () => {
+        if (!confirm(`Remove ${e.name} from Day ${day}?`)) return;
+        D.ex.splice(i, 1); editing.clear(); save(); renderWeek();
+      });
+    });
+  }
+
+  // ---------- Claude ----------
+  let AnthropicSDK = null;
+  async function claudeClient() {
+    const apiKey = localStorage.getItem(API_KEY_STORE);
+    if (!apiKey) return null;
+    AnthropicSDK ||= (await import('https://esm.sh/@anthropic-ai/sdk')).default;
+    // Calling from the browser is fine here: it's the user's own key on their own device.
+    return new AnthropicSDK({ apiKey, dangerouslyAllowBrowser: true });
+  }
+  async function askJSON({ system, user, schema, effort = 'high' }) {
+    const client = await claudeClient();
+    const stream = client.beta.messages.stream({
+      model: MODEL,
+      max_tokens: 32000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort, format: { type: 'json_schema', schema } },
+      system,
+      messages: [{ role: 'user', content: user }],
+    });
+    const response = await stream.finalMessage();
+    if (response.stop_reason === 'refusal') throw new Error('Claude declined this request.');
+    if (response.stop_reason === 'max_tokens') throw new Error('The reply was cut off. Please try again.');
+    const text = response.content.find(b => b.type === 'text')?.text;
+    if (!text) throw new Error('Nothing came back. Please try again.');
+    return JSON.parse(text);
+  }
+  function friendlyError(e) {
+    const A = AnthropicSDK;
+    if (A && e instanceof A.AuthenticationError) return 'Your API key was rejected. Check it in Settings.';
+    if (A && e instanceof A.PermissionDeniedError) return "That API key isn't allowed to use this model.";
+    if (A && e instanceof A.RateLimitError) return 'Too many requests (or out of API credit). Try again shortly.';
+    if (A && e instanceof A.APIConnectionError) return 'No connection to Claude. Check your internet.';
+    if (A && e instanceof A.APIError) return `Claude error (${e.status ?? '?'}): ${e.message}`;
+    if (e && /Failed to fetch|import/i.test(e.message || '')) return 'Claude needs an internet connection.';
+    return (e && e.message) || 'Something went wrong.';
+  }
+
+  // Compact text log of weeks for prompts.
+  function setStr(s) {
+    if (s.w == null && s.r == null) return s.tw != null ? `(target ${s.tw}, not logged)` : '—';
+    return `${s.w ?? '?'}x${s.r ?? '?'}`;
+  }
+  function weekText(wk, { withPlan = true } = {}) {
+    const out = [`## Week ${wk.n}${wk.ended ? '' : ' (this week, just finished)'}`];
+    for (const d of ['A', 'B']) {
+      const D = wk.days[d]; if (!D) continue;
+      out.push(`### Day ${d} · ${D.focus}${D.date ? ' · ' + D.date : ''}${D.bw ? ' · BW ' + D.bw : ''}`);
+      if (withPlan && D.plan) out.push(`Plan going in: ${D.plan}`);
+      for (const e of D.ex) {
+        const tgt = e.sets.some(s => s.tw != null) ? ` | targets ${e.sets.map(s => s.tw ?? '-').join('/')}` : '';
+        out.push(`- ${e.name}${e.smith ? ' [Smith]' : ''} (${e.reps}): ${e.skipped ? 'skipped' : e.sets.map(setStr).join(', ')}${e.rpe != null ? ' · RPE ' + e.rpe : ''}${tgt}`);
+      }
+      if (D.notes) out.push(`Session notes: ${D.notes}`);
+    }
+    if (wk.review?.summary) out.push(`Coach summary that week: ${wk.review.summary}`);
+    return out.join('\n');
+  }
+
+  const REVIEW_SCHEMA = {
+    type: 'object', additionalProperties: false,
+    required: ['week_summary', 'sessions', 'next_week'],
+    properties: {
+      week_summary: { type: 'string' },
+      sessions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'review'],
+        properties: { day: { type: 'string', enum: ['A', 'B'] }, review: { type: 'string' } } } },
+      next_week: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'plan', 'exercises'],
+        properties: {
+          day: { type: 'string', enum: ['A', 'B'] },
+          plan: { type: 'string' },
+          exercises: { type: 'array', items: { type: 'object', additionalProperties: false,
+            required: ['name', 'reps', 'smith', 'set_weights', 'cue'],
+            properties: {
+              name: { type: 'string' }, reps: { type: 'string' }, smith: { type: 'boolean' },
+              set_weights: { type: 'array', items: { type: 'number' } },
+              cue: { type: 'string' },
+            } } },
+        } } },
+    },
+  };
+  const REVIEW_SYSTEM = () => `You are the strength coach for one lifter running a two-day full-body program: Day A and Day B each week, usually 3 working sets per exercise, with RPE logged per exercise (6 = 4+ reps left, 7 = 3 left, 8 = 2 left, 9 = 1 left, 10 = max effort).
+
+When a week ends you do two things.
+1. Review each session (Day A and Day B) in a few short sentences: what moved, what stalled, anything in the session notes that matters (form, grip, fatigue, order of exercises, skipped work). Cite the actual numbers. Then a 1–3 sentence summary of the whole week.
+2. Calibrate next week: for every exercise give the target weight for each set (one number per set) and the rep range, plus a one-line cue saying why (e.g. "RPE 7 with full reps: push 10 lb").
+
+Progression rules this lifter has been following:
+- Top of the rep range on all sets at RPE ≤ 8: add weight (machines usually +10 lb, dumbbells +5 lb, Smith lifts +10 lb, often ramping across sets like 160/170/180).
+- RPE 9 with clean reps: small push, or push only the last set.
+- RPE 10 or missed reps: hold the weight and chase clean reps; drop only if reps fell well short or notes mention pain.
+- Respect equipment notes (e.g. a machine that only moves in 10 lb steps) and anything the lifter wrote.
+- Smith machine weights are the TOTAL including a ${S.settings.bar} lb bar; the lifter loads equal plates per side from: ${S.settings.plates.join(', ')} lb. Every Smith target must be loadable: (total − ${S.settings.bar}) / 2 must be a sum of those plates.
+- Keep the same exercises, order and exact names as this week unless the notes ask for a change. Keep "smith" true for Smith machine lifts. Use the same number of sets as this week unless you have a reason.
+Write the day "plan" paragraph in the same voice as the past "Plan going in" notes: one clause per exercise, numbers first, plain words. Units are lb.`;
+
+  async function endWeek() {
+    const wk = current();
+    if (!hasLogged(wk) && !confirm(`Nothing is logged for week ${wk.n} yet. End it anyway?`)) return;
+    const haveKey = !!localStorage.getItem(API_KEY_STORE);
+    openSheet(`<h2>End week ${wk.n}</h2>
+      ${haveKey ? `<div class="prose muted">Claude reviews both sessions and sets week ${wk.n + 1}'s weights. Costs a few cents on your API key.</div>`
+        : `<div class="banner">No Claude API key yet. Add one in Settings for reviews. Without it, next week just copies this week's weights.</div>`}
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn" data-x="close">Cancel</button>
+        ${haveKey ? `<button class="btn" data-x="plain">Skip review</button>` : `<button class="btn primary" data-x="plain">Copy weights to week ${wk.n + 1}</button>`}
+        ${haveKey ? `<button class="btn primary" data-x="go">Review with Claude</button>` : ''}
+      </div>`);
+    sheetBtn('close', closeSheet);
+    sheetBtn('plain', () => { snapshot(); wk.ended = true; S.weeks.push(weekFrom(wk, wk.n + 1, '')); save(); closeSheet(); day = 'A'; render(); toast(`Week ${wk.n + 1} started`); });
+    sheetBtn('go', async () => {
+      $('sheet').innerHTML = `<h2>Reviewing week ${wk.n}…</h2><div class="prose muted"><span class="spinner"></span>Claude is reading this week and your recent history. This can take up to a minute.</div>`;
+      try {
+        const recent = ended().slice(-6).map(w => weekText(w)).join('\n\n');
+        const user = `Recent history (oldest first):\n\n${recent || '(none)'}\n\n${weekText(wk)}\n\nReview week ${wk.n} and plan week ${wk.n + 1}.`;
+        const r = await askJSON({ system: REVIEW_SYSTEM(), user, schema: REVIEW_SCHEMA, effort: 'high' });
+        snapshot();
+        wk.review = { summary: r.week_summary, A: r.sessions.find(s => s.day === 'A')?.review || '', B: r.sessions.find(s => s.day === 'B')?.review || '' };
+        wk.ended = true;
+        S.weeks.push(weekFromPlan(wk, wk.n + 1, r.next_week));
+        save(); day = 'A'; render();
+        showReview(wk);
+      } catch (e) {
+        $('sheet').innerHTML = `<h2>Review failed</h2><div class="banner">${esc(friendlyError(e))}</div><div class="hint">Nothing changed; week ${wk.n} is still open.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-x="close">Close</button></div>`;
+        sheetBtn('close', closeSheet);
+      }
+    });
+  }
+  function weekFromPlan(prev, n, plan) {
+    const base = weekFrom(prev, n, '');
+    for (const p of plan) {
+      const D = base.days[p.day]; if (!D) continue;
+      D.plan = p.plan;
+      D.ex = p.exercises.map(x => ({ name: x.name, reps: x.reps, smith: x.smith, rpe: null, cue: x.cue,
+        sets: x.set_weights.map(w => T_(w, x.reps)) }));
+    }
+    return base;
+  }
+  function showReview(wk) {
+    openSheet(`<h2>Week ${wk.n} review</h2>
+      <div class="prose">${esc(wk.review.summary)}</div>
+      <h3>Day A</h3><div class="prose">${esc(wk.review.A)}</div>
+      <h3>Day B</h3><div class="prose">${esc(wk.review.B)}</div>
+      <div class="hint">Week ${wk.n + 1}'s targets and cues are filled in on This week. Change anything you like.</div>
+      <div class="row" style="justify-content:flex-end"><button class="btn primary" data-x="close">Go to week ${wk.n + 1}</button></div>`);
+    sheetBtn('close', closeSheet);
+  }
+
+  function snapshot() { localStorage.setItem(UNDO_STORE, JSON.stringify(S)); }
+  function openSheet(html) { $('sheet').innerHTML = html; $('modal').hidden = false; }
+  function closeSheet() { $('modal').hidden = true; }
+  function sheetBtn(x, fn) { const b = $('sheet').querySelector(`[data-x="${x}"]`); if (b) b.onclick = fn; }
+  $('modal').onclick = e => { if (e.target === $('modal') && !$('sheet').querySelector('.spinner')) closeSheet(); };
+
+  // ---------- TRENDS ----------
+  let trendEx = null;
+  function allSessions() {
+    const out = [];
+    for (const wk of S.weeks) for (const d of ['A', 'B']) {
+      const D = wk.days[d]; if (!D) continue;
+      for (const e of D.ex) {
+        const done = e.sets.filter(s => s.w != null);
+        if (!done.length) continue;
+        const top = Math.max(...done.map(s => s.w));
+        const withReps = done.filter(s => s.r != null && s.r > 0);
+        const e1rm = withReps.length ? Math.round(Math.max(...withReps.map(s => s.w * (1 + s.r / 30)))) : null;
+        const vol = withReps.reduce((a, s) => a + s.w * s.r, 0);
+        out.push({ week: wk.n, day: d, date: D.date, name: e.name, top, e1rm, vol, rpe: e.rpe, sets: done, smith: e.smith });
+      }
+    }
+    return out;
+  }
+  function renderTrends() {
+    const sess = allSessions();
+    const names = [...new Set(sess.map(s => s.name))];
+    if (!trendEx || !names.includes(trendEx)) trendEx = names[0];
+    const v = $('view-trends');
+    if (!names.length) { v.innerHTML = '<div class="card muted">Log some sets and they show up here.</div>'; return; }
+    const pts = sess.filter(s => s.name === trendEx);
+    const first = pts[0], last = pts.at(-1);
+    const best = Math.max(...pts.map(p => p.e1rm ?? 0));
+    const delta = (a, b) => a == null || b == null ? '' : (b - a >= 0 ? '+' : '') + (b - a) + ' lb';
+    v.innerHTML = `
+      <select id="trendSel">${names.map(n => `<option ${n === trendEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <div class="stats">
+        <div class="stat"><div class="l">Top set</div><div class="v">${last.top}</div><div class="d">${delta(first.top, last.top)} since wk ${first.week}</div></div>
+        <div class="stat"><div class="l">Est. 1RM</div><div class="v">${last.e1rm ?? '—'}</div><div class="d">${delta(first.e1rm, last.e1rm)}</div></div>
+        <div class="stat"><div class="l">Best 1RM</div><div class="v">${best || '—'}</div><div class="d">${pts.length} sessions</div></div>
+      </div>
+      <div class="chartbox" id="chartbox">
+        <div class="title">${esc(trendEx)}: weight by week (lb)</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Top set</span><span><i style="background:var(--series-2)"></i>Est. 1RM</span></div>
+        <div id="chart"></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="hint">Est. 1RM uses the Epley formula on your best set (weight × (1 + reps/30)). Sets without logged reps count toward top set only.</div>
+      <div class="card"><table>
+        <thead><tr><th>Wk</th><th>Sets</th><th>RPE</th><th>1RM</th></tr></thead>
+        <tbody>${[...pts].reverse().map(p => `<tr><td class="num">${p.week}${p.date ? `<div class="hint">${esc(p.date.slice(5))}</div>` : ''}</td><td class="num">${p.sets.map(s => `${s.w}×${s.r ?? '?'}`).join(', ')}</td><td class="num">${p.rpe ?? '—'}</td><td class="num">${p.e1rm ?? '—'}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+    $('trendSel').onchange = e => { trendEx = e.target.value; renderTrends(); };
+    drawChart(pts);
+  }
+
+  function drawChart(pts) {
+    const box = $('chart'), W = Math.max(280, box.clientWidth || 320), H = 210;
+    const m = { l: 38, r: 54, t: 10, b: 24 };
+    const series = [
+      { key: 'top', label: 'Top set', color: 'var(--series-1)' },
+      { key: 'e1rm', label: 'Est. 1RM', color: 'var(--series-2)' },
+    ];
+    const vals = pts.flatMap(p => [p.top, p.e1rm]).filter(x => x != null);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const step = niceStep((hi - lo) || hi * 0.2 || 10);
+    lo = Math.floor((lo - step * 0.3) / step) * step; hi = Math.ceil((hi + step * 0.3) / step) * step;
+    if (lo < 0) lo = 0;
+    const n = pts.length;
+    // x follows the week number, so gaps in history show as gaps.
+    const w0 = pts[0].week, w1 = pts.at(-1).week;
+    const x = i => w1 === w0 ? m.l + (W - m.l - m.r) / 2 : m.l + (pts[i].week - w0) * (W - m.l - m.r) / (w1 - w0);
+    const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    let g = '';
+    for (let v = lo; v <= hi + 1e-9; v += step) {
+      g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2c2c2c" stroke-width="1"/>
+            <text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#9c9c9c">${v}</text>`;
+    }
+    let lastLbl = -1e9;
+    pts.forEach((p, i) => { if (x(i) - lastLbl >= 44) { g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#9c9c9c">wk ${p.week}</text>`; lastLbl = x(i); } });
+    for (const s of series) {
+      const seg = pts.map((p, i) => p[s.key] == null ? null : [x(i), y(p[s.key])]).filter(Boolean);
+      if (seg.length > 1) g += `<polyline points="${seg.map(q => q.join(',')).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      for (const q of seg) g += `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${s.color}" stroke="#191919" stroke-width="2"/>`;
+      const lastPt = seg.at(-1);
+      if (lastPt) g += `<text x="${lastPt[0] + 8}" y="${lastPt[1] + 4}" font-size="11" fill="#efefef">${pts.findLast(p => p[s.key] != null)[s.key]}</text>`;
+    }
+    g += `<line id="xhair" y1="${m.t}" y2="${H - m.b}" stroke="#6b6b6b" stroke-width="1" visibility="hidden"/>`;
+    g += `<rect x="0" y="0" width="${W}" height="${H}" fill="transparent" id="hit"/>`;
+    box.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Top set and estimated 1RM by week">${g}</svg>`;
+    const svg = box.querySelector('svg'), tip = $('tip'), xh = svg.querySelector('#xhair');
+    const show = ev => {
+      const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+      let best = 0; pts.forEach((p, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; });
+      const p = pts[best];
+      xh.setAttribute('x1', x(best)); xh.setAttribute('x2', x(best)); xh.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.innerHTML = `<b>Week ${p.week}</b> · Day ${p.day}${p.date ? ' · ' + esc(p.date) : ''}<br>
+        <span class="sw" style="background:var(--series-1)"></span>Top set ${p.top} lb<br>
+        <span class="sw" style="background:var(--series-2)"></span>Est. 1RM ${p.e1rm ?? '—'} lb<br>
+        <span class="muted">${p.sets.map(s => `${s.w}×${s.r ?? '?'}`).join(', ')}${p.rpe != null ? ' · RPE ' + p.rpe : ''}</span>`;
+      const cx = x(best) * r.width / W + 10;
+      tip.style.left = Math.min(Math.max(cx, 90), r.width - 70) + 'px';
+      tip.style.top = (svg.offsetTop - 4) + 'px';
+      tip.style.transform = 'translate(-50%, -100%)';
+    };
+    svg.addEventListener('pointermove', show);
+    svg.addEventListener('pointerdown', show);
+    svg.addEventListener('pointerleave', () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); });
+  }
+  function niceStep(range) {
+    const raw = range / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+
+  // ---------- HISTORY ----------
+  function renderHistory() {
+    const v = $('view-history');
+    const weeks = [...S.weeks].reverse();
+    v.innerHTML = weeks.map((wk, k) => `
+      <details class="week" ${k < 2 ? 'open' : ''}>
+        <summary><span>Week ${wk.n}${wk.ended ? '' : ' · in progress'}</span><span class="muted">${esc(wk.days.A?.date?.slice(5) || '')}${wk.days.B?.date ? ' · ' + esc(wk.days.B.date.slice(5)) : ''}</span></summary>
+        ${wk.source ? `<div class="hint" style="margin-top:6px">${esc(wk.source)}</div>` : ''}
+        ${wk.review?.summary ? `<div class="review"><b>Claude:</b> ${esc(wk.review.summary)}</div>` : ''}
+        ${['A', 'B'].map(d => { const D = wk.days[d]; if (!D) return ''; return `<div class="hday">
+          <div class="hl">Day ${d}${D.date ? ' · ' + esc(D.date) : ''}${D.bw ? ' · BW ' + D.bw : ''}</div>
+          <ul>${D.ex.map(e => `<li>${esc(e.name)}: ${e.skipped ? 'skipped' : e.sets.map(s => s.w != null ? `${s.w}×${s.r ?? '?'}` : (s.tw != null ? `<span class="muted">${s.tw}</span>` : '—')).join(', ')}${e.rpe != null ? ` · RPE ${e.rpe}` : ''}</li>`).join('')}</ul>
+          ${D.notes ? `<div class="hint">Notes: ${esc(D.notes)}</div>` : ''}
+          ${wk.review?.[d] ? `<div class="review">${esc(wk.review[d])}</div>` : ''}
+        </div>`; }).join('')}
+      </details>`).join('');
+  }
+
+  // ---------- SETTINGS ----------
+  const IMPORT_SCHEMA = {
+    type: 'object', additionalProperties: false, required: ['weeks'],
+    properties: { weeks: { type: 'array', items: { type: 'object', additionalProperties: false,
+      required: ['week', 'days', 'coach_summary'],
+      properties: {
+        week: { type: 'integer' },
+        coach_summary: { type: 'string' },
+        days: { type: 'array', items: { type: 'object', additionalProperties: false,
+          required: ['day', 'focus', 'date', 'bodyweight', 'plan', 'notes', 'exercises'],
+          properties: {
+            day: { type: 'string', enum: ['A', 'B'] },
+            focus: { type: 'string' },
+            date: { type: 'string' },
+            bodyweight: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+            plan: { type: 'string' },
+            notes: { type: 'string' },
+            exercises: { type: 'array', items: { type: 'object', additionalProperties: false,
+              required: ['name', 'reps', 'smith', 'rpe', 'skipped', 'sets'],
+              properties: {
+                name: { type: 'string' }, reps: { type: 'string' }, smith: { type: 'boolean' },
+                rpe: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+                skipped: { type: 'boolean' },
+                sets: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['weight', 'reps'],
+                  properties: { weight: { anyOf: [{ type: 'number' }, { type: 'null' }] }, reps: { anyOf: [{ type: 'integer' }, { type: 'null' }] } } } },
+              } } },
+          } } },
+      } } } },
+  };
+  const IMPORT_SYSTEM = () => `You convert a lifter's pasted workout records into structured data. The input may be a copied spreadsheet (one sheet per day, "wt x reps" cells), chat messages from a coaching conversation, or notes. It can contain one week or many.
+
+Rules:
+- One entry per training week, numbered the way the source numbers them ("Week 14" → 14). Day A and Day B are the two sessions.
+- Each set is weight × reps as actually performed. "NA", blank or "skipped" → skipped: true with null weights. If only weights are given ("110/120/120"), leave reps null; if a single rep count applies to all ("x10"), use it for each set.
+- RPE is one number per exercise. Use null if not stated.
+- Dates as YYYY-MM-DD. The current year is ${new Date().getFullYear()} unless the source says otherwise.
+- "plan" is the coaching paragraph written before the session (what to push/hold). "notes" is what the lifter wrote after. "coach_summary" is any review of that week; empty string if none.
+- Smith machine weights are totals including the bar; copy them as written. Set smith true for Smith machine lifts.
+- Use these exact exercise names when the exercise matches one of them, so history lines up: ${[...new Set(allSessions().map(s => s.name))].join('; ')}. Otherwise keep the source's name.
+- Do not invent numbers that aren't in the source.`;
+
+  function renderSettings() {
+    const v = $('view-settings');
+    const key = localStorage.getItem(API_KEY_STORE) || '';
+    const canUndo = !!localStorage.getItem(UNDO_STORE);
+    v.innerHTML = `
+      <div class="card stack">
+        <b>Import history</b>
+        <div class="hint">Paste one or more weeks: a copied Google Sheet (select all → copy), messages from your Claude chats, or notes. Claude converts them and adds them to History and Trends. Paste a few weeks at a time for long histories.</div>
+        <textarea id="impText" rows="7" placeholder="DAY A · Wednesday · Week 14&#10;Smith machine RDL | 8-10 | 160 x 10 | 170 x 10 | 180 x 9 | 9 …"></textarea>
+        <button class="btn primary" id="impGo">Import with Claude</button>
+        <div id="impOut" class="hint"></div>
+      </div>
+      <div class="card stack">
+        <b>Smith machine</b>
+        <div class="grid2">
+          <div><label class="hint">Bar weight (lb)</label><input id="barW" type="number" inputmode="decimal" value="${S.settings.bar}"></div>
+          <div><label class="hint">Plates (lb, comma-separated)</label><input id="plates" value="${S.settings.plates.join(', ')}"></div>
+        </div>
+        <div class="hint">Smith weights you log are totals including the bar. Example: ${S.settings.bar + 90} lb → ${esc(plateText(S.settings.bar + 90))}.</div>
+      </div>
+      <div class="card stack">
+        <b>Claude API key</b>
+        <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." value="${esc(key)}">
+        <div class="hint">Used for End week reviews and imports. Get one at console.anthropic.com → API keys. Stored only on this device, sent only to Anthropic. Shared with Daily Tally when both are on the same site. A review costs a few cents.</div>
+        <div class="row" style="justify-content:flex-end"><button class="btn" id="keyClear">Remove</button><button class="btn primary" id="keySave">Save key</button></div>
+      </div>
+      <div class="card stack">
+        <b>Week</b>
+        <div class="row"><span class="hint" style="flex:1">Current week number</span><input id="weekNum" type="number" style="width:90px" value="${current().n}"></div>
+        <button class="btn" id="refill">Refill this week's targets from the last logged week</button>
+        <button class="btn" id="undo" ${canUndo ? '' : 'disabled'}>Undo last End week / import</button>
+      </div>
+      <div class="card stack">
+        <b>Backup</b>
+        <div class="row"><button class="btn" id="exp" style="flex:1">Export JSON</button><button class="btn" id="impJson" style="flex:1">Restore JSON</button></div>
+        <input type="file" id="jsonFile" accept="application/json,.json" hidden>
+        <button class="btn danger" id="reset">Reset to starting data</button>
+      </div>`;
+    $('barW').onchange = e => { S.settings.bar = num(e.target.value) ?? 25; save(); renderSettings(); };
+    $('plates').onchange = e => {
+      const p = e.target.value.split(/[,\s]+/).map(Number).filter(x => x > 0);
+      if (p.length) { S.settings.plates = p; save(); } renderSettings();
+    };
+    $('keySave').onclick = () => { const k = $('apiKey').value.trim(); if (!k) return; localStorage.setItem(API_KEY_STORE, k); toast('Key saved'); };
+    $('keyClear').onclick = () => { localStorage.removeItem(API_KEY_STORE); $('apiKey').value = ''; toast('Key removed'); };
+    $('weekNum').onchange = e => { const n = parseInt(e.target.value); if (n > 0) { current().n = n; save(); render(); } };
+    $('refill').onclick = () => {
+      const wk = current(), src = [...ended()].reverse().find(hasLogged);
+      if (!src) return toast('No logged week to copy from');
+      if (hasLogged(wk) && !confirm('This week already has logged sets. Replace them with targets from week ' + src.n + '?')) return;
+      snapshot();
+      const fresh = weekFrom(src, wk.n, `Targets copied from week ${src.n}.`);
+      S.weeks[S.weeks.length - 1] = fresh; save(); toast(`Targets refilled from week ${src.n}`);
+    };
+    $('undo').onclick = () => {
+      const u = localStorage.getItem(UNDO_STORE); if (!u) return;
+      if (!confirm('Restore the state from before your last End week or import?')) return;
+      S = JSON.parse(u); localStorage.removeItem(UNDO_STORE); save(); render(); toast('Restored');
+    };
+    $('exp').onclick = () => {
+      const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `lift-log-week${current().n}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $('impJson').onclick = () => $('jsonFile').click();
+    $('jsonFile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.weeks)) throw 0; snapshot(); S = d; save(); render(); toast('Backup restored'); }
+      catch { toast("That file isn't a Lift Log backup"); }
+    };
+    $('reset').onclick = () => {
+      if (!confirm('Erase everything and go back to the starting data (weeks 12, 13, 30 and 31)?')) return;
+      snapshot(); localStorage.removeItem(STORE); load(); save(); render(); toast('Reset');
+    };
+    $('impGo').onclick = importWithClaude;
+  }
+
+  async function importWithClaude() {
+    const text = $('impText').value.trim();
+    if (!text) return $('impText').focus();
+    if (!localStorage.getItem(API_KEY_STORE)) { toast('Add your Claude API key below first'); $('apiKey').focus(); return; }
+    const btn = $('impGo'), out = $('impOut');
+    btn.disabled = true; out.innerHTML = '<span class="spinner"></span>Claude is reading it…';
+    try {
+      const r = await askJSON({ system: IMPORT_SYSTEM(), user: text, schema: IMPORT_SCHEMA, effort: 'medium' });
+      if (!r.weeks.length) throw new Error("Claude didn't find any workouts in that text.");
+      snapshot();
+      const nums = mergeImported(r.weeks);
+      save();
+      out.textContent = `Imported week${nums.length > 1 ? 's' : ''} ${nums.join(', ')}. Now on week ${current().n}.`;
+      $('impText').value = '';
+      toast('Imported');
+    } catch (e) { out.textContent = friendlyError(e); }
+    finally { btn.disabled = false; }
+  }
+
+  function mergeImported(weeks) {
+    const cur = current();
+    const curLogged = hasLogged(cur);
+    const prevMax = Math.max(0, ...S.weeks.slice(0, -1).map(w => w.n));
+    const nums = [];
+    for (const w of weeks.sort((a, b) => a.week - b.week)) {
+      const days = {};
+      for (const d of w.days) days[d.day] = {
+        focus: d.focus, date: d.date, bw: d.bodyweight, plan: d.plan, notes: d.notes,
+        ex: d.exercises.map(e => ({ name: e.name, reps: e.reps, smith: e.smith, rpe: e.rpe, skipped: e.skipped || undefined,
+          sets: e.sets.map(s => ({ w: s.weight, r: s.reps })) })),
+      };
+      for (const d of ['A', 'B']) if (!days[d]) days[d] = { focus: '', date: '', bw: null, plan: '', notes: '', ex: [] };
+      const wk = { n: w.week, ended: true, days, review: w.coach_summary ? { summary: w.coach_summary } : undefined };
+      // Importing the open week itself (or a later one) closes it: the source has the real numbers.
+      const i = S.weeks.findIndex(x => x.n === w.week && x !== cur);
+      if (i >= 0) S.weeks[i] = wk; else S.weeks.splice(S.weeks.length - 1, 0, wk);
+      nums.push(w.week);
+    }
+    const hist = S.weeks.slice(0, -1).sort((a, b) => a.n - b.n);
+    const maxN = hist.at(-1).n;
+    if (maxN >= cur.n) {
+      // The open week is now behind the imported history: move it after the latest week.
+      if (curLogged) { cur.n = maxN + 1; S.weeks = [...hist, cur]; }
+      else S.weeks = [...hist, weekFrom(hist.at(-1), maxN + 1, `Targets copied from week ${maxN} (imported).`)];
+    } else if (!curLogged && maxN > prevMax) {
+      // Newer history arrived and nothing is logged yet: base this week's targets on it.
+      S.weeks = [...hist, weekFrom(hist.at(-1), cur.n, `Targets copied from week ${maxN}.`)];
+    } else S.weeks = [...hist, cur];
+    return nums;
+  }
+
+  // ---------- boot ----------
+  load(); save(); render();
+  addEventListener('resize', () => { if (tab === 'trends') renderTrends(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
