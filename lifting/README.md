@@ -2,7 +2,7 @@
 
 Phone web app for a two-day (Day A / Day B) lifting program.
 
-- **This week:** each day's exercises with target weight per set. Type actual weight × reps, or tap ✓ to log a set as planned. RPE per exercise, session notes, bodyweight. Smith machine lifts show the plates to load on each side (bar weight and plates are set in Settings; default 20 lb bar).
+- **This week:** each day's exercises with target weight per set. Type actual weight × reps, or tap ✓ to log a set as planned. RPE per exercise, session notes, bodyweight. Smith machine lifts show the plates to load on each side (bar weight and plates are set in Settings; default 25 lb bar).
 - **End week:** sends the week plus recent history to Claude, which writes notes on each session and sets next week's weights, which then appear as targets. Without an API key it copies this week's weights forward. "Undo last End week" is in Settings.
 - **Trends:** per exercise, top set and estimated 1RM (Epley) by week, plus a table of every session.
 - **History:** every week with logged sets, notes and Claude's reviews.

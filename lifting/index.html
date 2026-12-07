@@ -168,7 +168,7 @@
   const T_ = (w, r) => ({ tw: w, tr: r, w: null, r: null });
   const L_ = (w, r, tw = w) => ({ tw, tr: null, w, r }); // logged set, with its target
   const SEED = () => ({
-    settings: { bar: 20, plates: [45, 35, 25, 10, 5, 2.5] },
+    settings: { bar: 25, plates: [45, 35, 25, 10, 5, 2.5] },
     weeks: [
       { n: 12, ended: true, source: 'Recovered from the "Last week" lines on the Week 13 sheet; reps not logged were left blank.',
         days: {
@@ -272,6 +272,8 @@
   function load() {
     try { S = JSON.parse(localStorage.getItem(STORE)); } catch { S = null; }
     if (!S || !Array.isArray(S.weeks)) S = SEED();
+    // Early copies defaulted to a 20 lb bar; the bar is 25 lb.
+    if (!S.settings.barFixed) { if (S.settings.bar === 20) S.settings.bar = 25; S.settings.barFixed = true; }
   }
   const save = () => localStorage.setItem(STORE, JSON.stringify(S));
   const current = () => S.weeks[S.weeks.length - 1];
@@ -825,7 +827,7 @@ Rules:
         <input type="file" id="jsonFile" accept="application/json,.json" hidden>
         <button class="btn danger" id="reset">Reset to starting data</button>
       </div>`;
-    $('barW').onchange = e => { S.settings.bar = num(e.target.value) ?? 20; save(); renderSettings(); };
+    $('barW').onchange = e => { S.settings.bar = num(e.target.value) ?? 25; save(); renderSettings(); };
     $('plates').onchange = e => {
       const p = e.target.value.split(/[,\s]+/).map(Number).filter(x => x > 0);
       if (p.length) { S.settings.plates = p; save(); } renderSettings();
