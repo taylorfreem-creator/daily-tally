@@ -812,7 +812,7 @@ Rules:
       <div class="card stack">
         <b>Claude API key</b>
         <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." value="${esc(key)}">
-        <div class="hint">Used for End week reviews and imports. Get one at console.anthropic.com → API keys. Stored only on this device, sent only to Anthropic. Shared with Daily Tally when both are on the same site. A review costs a few cents.</div>
+        <div class="hint">Used for End week reviews and imports. Get one at console.anthropic.com → API keys. Stored only on this device, sent only to Anthropic. In the browser it's shared with Daily Tally on the same site; the Android app needs it pasted once. A review costs a few cents.</div>
         <div class="row" style="justify-content:flex-end"><button class="btn" id="keyClear">Remove</button><button class="btn primary" id="keySave">Save key</button></div>
       </div>
       <div class="card stack">
@@ -849,9 +849,11 @@ Rules:
       S = JSON.parse(u); localStorage.removeItem(UNDO_STORE); save(); render(); toast('Restored');
     };
     $('exp').onclick = () => {
-      const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      const json = JSON.stringify(S, null, 2), fileName = `lift-log-week${current().n}.json`;
+      if (window.AndroidBridge) { AndroidBridge.saveBackup(fileName, json); return; } // inside the APK
+      const blob = new Blob([json], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = `lift-log-week${current().n}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     $('impJson').onclick = () => $('jsonFile').click();
     $('jsonFile').onchange = async e => {
