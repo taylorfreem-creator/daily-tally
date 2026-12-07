@@ -5,9 +5,3 @@ android/build/
 android/app/src/main/assets/
 android/app/src/main/res/mipmap-*/
 android/local.properties
-lifting/android/.gradle/
-lifting/android/app/build/
-lifting/android/build/
-lifting/android/app/src/main/assets/
-lifting/android/app/src/main/res/mipmap-*/
-lifting/android/local.properties
