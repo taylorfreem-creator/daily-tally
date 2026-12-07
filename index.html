@@ -30,7 +30,7 @@
   .total .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .total .num { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
   .total .num small { font-size: 14px; color: var(--muted); font-weight: 500; }
-  .total .left { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .total .left { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: pre-line; }
   .bar { height: 6px; background: var(--card2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
   .bar > div { height: 100%; width: 0; border-radius: 3px; transition: width .25s; }
   .cal .num { color: var(--cal); } .cal .bar > div { background: var(--cal); }
@@ -264,8 +264,27 @@
 <div class="modal-bg" id="settingsModal">
   <div class="modal">
     <h2>Daily goals</h2>
+    <div><label>Calorie goal based on</label>
+      <select id="gMode">
+        <option value="fixed">A fixed number</option>
+        <option value="burn">What I burn (Samsung Health)</option>
+      </select>
+    </div>
+    <div id="burnOpts">
+      <label>Eat compared with what I burn</label>
+      <select id="gAdjust">
+        <option value="-1000">1,000 less (lose ~2 lb / 0.9 kg a week)</option>
+        <option value="-750">750 less (lose ~1.5 lb / 0.7 kg a week)</option>
+        <option value="-500">500 less (lose ~1 lb / 0.45 kg a week)</option>
+        <option value="-250">250 less (lose ~0.5 lb / 0.2 kg a week)</option>
+        <option value="0">The same (maintain)</option>
+        <option value="250">250 more (gain ~0.5 lb / 0.2 kg a week)</option>
+        <option value="500">500 more (gain ~1 lb / 0.45 kg a week)</option>
+      </select>
+      <div class="hint" style="margin-top:6px">Today's goal uses what you've burned so far plus your resting burn for the rest of the day, so it goes up as you move. Days without Samsung Health data use the number below.</div>
+    </div>
     <div class="row2">
-      <div><label>Calorie goal</label><input id="gCal" inputmode="numeric"></div>
+      <div><label id="gCalLabel">Calorie goal</label><input id="gCal" inputmode="numeric"></div>
       <div><label>Protein goal (g)</label><input id="gPro" inputmode="numeric"></div>
     </div>
     <div class="btnrow">
@@ -301,6 +320,7 @@
 <script>
 (() => {
   const KEY = 'dailyTally.v1';
+  const NL = String.fromCharCode(10);
   const $ = id => document.getElementById(id);
 
   const defaults = {
@@ -602,7 +622,9 @@ If the photo shows no food or drink, return an empty items list and explain in n
     const now = new Date();
     const system = `You answer questions about the user's personal calorie and protein log from the Daily Tally app.
 Today is ${todayKey()} (${now.toLocaleDateString(undefined, { weekday: 'long' })}), and it is ${now.toTimeString().slice(0, 5)} now.
-Daily goals: ${state.goals.cal} calories and ${state.goals.pro} g protein.
+${state.goals.mode === 'burn'
+  ? `Calorie goal: calories burned that day (Samsung Health total) ${(state.goals.adjust || 0) < 0 ? 'minus' : 'plus'} ${Math.abs(state.goals.adjust || 0)}; today's goal is ${goalFor(todayKey()).cal} (based on a projected full-day burn). If a day has no burn data the goal is ${state.goals.cal}. Protein goal: ${state.goals.pro} g.`
+  : `Daily goals: ${state.goals.cal} calories and ${state.goals.pro} g protein.`}
 Saved meal presets: ${state.presets.map(p => `${p.name} ${p.cal} cal / ${p.pro} g`).join('; ')}.
 The full log is below as CSV (one row per logged item; a day with no rows had nothing logged).
 Compute totals and averages carefully from the rows. Days with nothing logged are not zero-calorie days unless the user says so; mention when gaps affect an average.
@@ -737,6 +759,9 @@ ${logAsCsv()}${healthSection()}`;
   // ---------- settings / history ----------
   $('menuBtn').onclick = () => {
     $('gCal').value = state.goals.cal; $('gPro').value = state.goals.pro;
+    $('gMode').value = state.goals.mode || 'fixed';
+    $('gAdjust').value = String(state.goals.adjust ?? -500);
+    showGoalMode();
     $('apiKeyInput').value = localStorage.getItem(API_KEY_STORE) || '';
     $('unitSel').value = state.units;
     refreshHealthStatus();
@@ -764,7 +789,15 @@ ${logAsCsv()}${healthSection()}`;
     localStorage.removeItem(API_KEY_STORE); $('apiKeyInput').value = '';
     toast('API key removed');
   };
+  function showGoalMode() {
+    const burn = $('gMode').value === 'burn';
+    $('burnOpts').style.display = burn ? '' : 'none';
+    $('gCalLabel').textContent = burn ? 'Calorie goal if no burn data' : 'Calorie goal';
+  }
+  $('gMode').onchange = showGoalMode;
   $('sSave').onclick = () => {
+    state.goals.mode = $('gMode').value;
+    state.goals.adjust = parseInt($('gAdjust').value) || 0;
     state.goals.cal = Math.max(0, parseInt($('gCal').value) || 0);
     state.goals.pro = Math.max(0, parseInt($('gPro').value) || 0);
     save(); closeModals(); render();
@@ -792,17 +825,50 @@ ${logAsCsv()}${healthSection()}`;
   function totals(day) {
     return (state.days[day] || []).reduce((a, e) => ({ cal: a.cal + e.cal, pro: a.pro + e.pro }), { cal: 0, pro: 0 });
   }
+  // Calories burned for a day from Samsung Health. For today, project a full day:
+  // burned so far + resting rate (so far) x hours left. Past days use the real total.
+  function burnFor(d) {
+    const h = state.health[d];
+    if (!h || !h.totalKcal) return null;
+    if (d !== todayKey()) return { kcal: h.totalKcal, soFar: h.totalKcal, projected: false };
+    const at = new Date(state.healthSyncedAt || Date.now());
+    const hours = at.getHours() + at.getMinutes() / 60;
+    const restingSoFar = h.totalKcal - (h.activeKcal || 0);
+    const rate = hours > 0 ? restingSoFar / hours : 0;
+    // Very early in the day the rate is unreliable; if it's implausibly high,
+    // Health Connect already counted the whole day's resting burn.
+    if (hours < 2 || rate > 150) return { kcal: h.totalKcal, soFar: h.totalKcal, projected: false, early: hours < 2 };
+    return { kcal: Math.round(h.totalKcal + rate * (24 - hours)), soFar: h.totalKcal, projected: true };
+  }
+  function goalFor(d) {
+    const g = state.goals;
+    if (g.mode === 'burn') {
+      const b = burnFor(d);
+      if (b && !b.early) return { cal: Math.max(1200, Math.round((b.kcal + (g.adjust || 0)) / 10) * 10), burn: b };
+    }
+    return { cal: g.cal, burn: null };
+  }
+
   function render() {
-    const t = totals(viewDay), g = state.goals;
+    const t = totals(viewDay), g = state.goals, goal = goalFor(viewDay);
     $('calTotal').textContent = fmt(t.cal); $('proTotal').textContent = fmt(t.pro);
-    $('calGoal').textContent = fmt(g.cal); $('proGoal').textContent = fmt(g.pro);
+    $('calGoal').textContent = fmt(goal.cal); $('proGoal').textContent = fmt(g.pro);
     const left = (v, goal, unit) => goal ? (v <= goal ? `${fmt(goal - v)}${unit} left` : `${fmt(v - goal)}${unit} over`) : '';
-    const burned = state.health[viewDay]?.totalKcal;
-    $('calLeft').textContent = left(t.cal, g.cal, '') + (burned ? ` · ${fmt(burned)} burned${viewDay === todayKey() ? ' so far' : ''}` : '');
+    let calNote = '';
+    if (goal.burn) {
+      const adj = g.adjust || 0, b = goal.burn;
+      const burnShown = b.projected ? Math.round(b.kcal / 10) * 10 : b.kcal;
+      calNote = `${b.projected ? '≈' : ''}${fmt(burnShown)} burn${adj ? ` ${adj < 0 ? '−' : '+'} ${fmt(Math.abs(adj))}` : ''}${b.projected ? NL + `${fmt(b.soFar)} burned so far` : ''}`;
+    } else {
+      const burned = state.health[viewDay]?.totalKcal;
+      if (burned) calNote = `${fmt(burned)} burned${viewDay === todayKey() ? ' so far' : ''}`;
+      if (g.mode === 'burn' && viewDay === todayKey()) calNote = calNote || 'no burn data yet: fixed goal';
+    }
+    $('calLeft').textContent = left(t.cal, goal.cal, '') + (calNote ? NL + calNote : '');
     $('proLeft').textContent = left(t.pro, g.pro, 'g');
-    $('calBar').style.width = Math.min(100, g.cal ? t.cal / g.cal * 100 : 0) + '%';
+    $('calBar').style.width = Math.min(100, goal.cal ? t.cal / goal.cal * 100 : 0) + '%';
     $('proBar').style.width = Math.min(100, g.pro ? t.pro / g.pro * 100 : 0) + '%';
-    $('calBar').style.background = g.cal && t.cal > g.cal ? 'var(--danger)' : '';
+    $('calBar').style.background = goal.cal && t.cal > goal.cal ? 'var(--danger)' : '';
 
     const isToday = viewDay === todayKey();
     $('dateLabel').textContent = prettyDay(viewDay);
@@ -869,7 +935,6 @@ ${logAsCsv()}${healthSection()}`;
   updateNameHint(); setInterval(updateNameHint, 60000);
   document.addEventListener('visibilitychange', updateNameHint);
   // ---------- Samsung Health (Health Connect, APK only) ----------
-  const NL = String.fromCharCode(10);
   const healthCalls = {};
   let healthSeq = 0;
   window.__healthResult = (id, ok, json) => {
@@ -966,7 +1031,8 @@ ${logAsCsv()}${healthSection()}`;
     const proHit = logged.filter(r => r.pro >= state.goals.pro).length;
     const net = withBurn.map(r => r.cal - r.burned);
     const tiles = [];
-    tiles.push(['Avg eaten', logged.length ? fmt(Math.round(avg(logged.map(r => r.cal)))) + ' cal' : '—', `${logged.length} logged day${logged.length === 1 ? '' : 's'}`]);
+    const calHit = logged.filter(r => r.cal <= goalFor(r.d).cal).length;
+    tiles.push(['Avg eaten', logged.length ? fmt(Math.round(avg(logged.map(r => r.cal)))) + ' cal' : '—', logged.length ? `within goal ${calHit}/${logged.length} days` : 'no logged days']);
     tiles.push(['Avg burned', withBurn.length ? fmt(Math.round(avg(withBurn.map(r => r.burned)))) + ' cal' : '—', withBurn.length ? 'from Samsung Health' : 'connect Samsung Health']);
     tiles.push(['Avg net', net.length ? signed(Math.round(avg(net)), ' cal') : '—', net.length ? (avg(net) < 0 ? 'deficit per day' : 'surplus per day') : 'needs eaten + burned']);
     tiles.push(['Avg protein', logged.length ? fmt(Math.round(avg(logged.map(r => r.pro)))) + 'g' : '—', logged.length ? `goal hit ${proHit}/${logged.length} days` : '']);
@@ -988,10 +1054,11 @@ ${logAsCsv()}${healthSection()}`;
 
     // Chart: eaten bars, burned ticks, weight line (own scale).
     const W = 320, H = 130, pad = 4, n = rows.length, slot = (W - pad * 2) / n;
-    const maxCal = Math.max(state.goals.cal, ...rows.map(r => Math.max(r.cal, r.burned || 0))) * 1.08 || 1;
+    const goals = rows.map(r => goalFor(r.d).cal);
+    const maxCal = Math.max(...goals, ...rows.map(r => Math.max(r.cal, r.burned || 0))) * 1.08 || 1;
     const y = v => H - 14 - (v / maxCal) * (H - 24);
     let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
-    svg += `<line x1="0" x2="${W}" y1="${y(state.goals.cal)}" y2="${y(state.goals.cal)}" stroke="#8b929c" stroke-dasharray="3 3" stroke-width="0.7"/>`;
+    rows.forEach((r, i) => { const gy = y(goals[i]); svg += `<line x1="${pad + i * slot}" x2="${pad + (i + 1) * slot}" y1="${gy}" y2="${gy}" stroke="#8b929c" stroke-dasharray="3 2" stroke-width="0.8"/>`; });
     rows.forEach((r, i) => {
       const x = pad + i * slot, bw = Math.max(2, slot * 0.62), bx = x + (slot - bw) / 2;
       if (r.cal) svg += `<rect x="${bx}" y="${y(r.cal)}" width="${bw}" height="${H - 14 - y(r.cal)}" rx="1.5" fill="#ff8a3d" opacity="${r.partial ? 0.5 : 0.9}"/>`;
@@ -1065,6 +1132,14 @@ ${logAsCsv()}${healthSection()}`;
 
   render(); renderCalc();
   if (hasHealth()) syncHealth().then(ok => { if (ok) render(); }).catch(() => {});
+  // Refresh today's burn when the app comes back to the front, at most every 5 minutes.
+  const refreshBurn = () => {
+    if (!hasHealth() || document.hidden) return;
+    if (state.healthSyncedAt && Date.now() - state.healthSyncedAt < 5 * 60e3) return;
+    syncHealth(3).then(ok => { if (ok) render(); }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', refreshBurn);
+  setInterval(refreshBurn, 15 * 60e3);
   if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
